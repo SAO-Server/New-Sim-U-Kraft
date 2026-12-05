@@ -51,3 +51,7 @@ If you remember the charm of the old days but crave the polish of the new, this 
 1. 为 Minecraft 1.20.1 安装好对应的 Forge
 2. 将模组本体 `.jar` 文件放进 `mods` 文件夹
 3. 进入游戏，新建世界，**合成一个“城市核心”，把它放在地上并右键点击**，你的第一座城市便会从此而起，宏大的开拓之旅就此展开！
+
+## Forge 1.20.1 开发
+
+此分支包含组织发布的 Forge 1.20.1 源码。开发使用 Java 17、Forge 47.4.4 和仓库自带的 Gradle Wrapper。从仓库根目录执行 `gradlew.bat check`（Windows）或 `sh ./gradlew check`（Linux/macOS）。职业、岗位和建筑配置见[职业框架](docs/job-framework.md)。
