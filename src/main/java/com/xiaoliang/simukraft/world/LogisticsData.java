@@ -268,8 +268,14 @@ public class LogisticsData extends SavedData {
     // ── 仓库操作 ──
 
     public Warehouse createWarehouse(BlockPos blockPos, UUID cityId) {
-        Warehouse w = new Warehouse(UUID.randomUUID(), blockPos, cityId);
-        warehouses.put(w.getWarehouseId(), w);
+        return createWarehouse(UUID.randomUUID(), blockPos, cityId);
+    }
+
+    public Warehouse createWarehouse(UUID id, BlockPos blockPos, UUID cityId) {
+        Warehouse w = new Warehouse(id, blockPos, cityId);
+        if (warehouses.putIfAbsent(w.getWarehouseId(), w) != null) {
+            throw new IllegalArgumentException("Warehouse ID already exists: " + id);
+        }
         setDirty();
         return w;
     }

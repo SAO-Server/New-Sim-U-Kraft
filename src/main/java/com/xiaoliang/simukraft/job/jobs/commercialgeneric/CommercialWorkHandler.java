@@ -488,6 +488,14 @@ public class CommercialWorkHandler {
             return 0;
         }
         return ContainerUtils.executeOnMainThread(level, () -> {
+            BlockPos registered = com.xiaoliang.simukraft.building.ControlBoxDataManager.getNewCityTarget(
+                    level, centerPos, false);
+            if (registered != null) {
+                if (!level.isLoaded(registered) || !ContainerUtils.isContainer(level, registered)) return 0;
+                ItemStack request = itemTemplate.copy();
+                request.setCount(amount);
+                return ContainerUtils.consumeItem(level, registered, request) ? amount : 0;
+            }
             int remaining = amount;
             int consumed = 0;
             for (int dx = -5; dx <= 5 && remaining > 0; dx++) {
@@ -705,6 +713,12 @@ public class CommercialWorkHandler {
         }
 
         return ContainerUtils.executeOnMainThread(level, () -> {
+            BlockPos registered = com.xiaoliang.simukraft.building.ControlBoxDataManager.getNewCityTarget(
+                    level, centerPos, false);
+            if (registered != null) {
+                return level.isLoaded(registered) && ContainerUtils.isContainer(level, registered)
+                        ? ContainerUtils.countItem(level, registered, itemTemplate) : 0;
+            }
             int totalCount = 0;
             // 搜索范围：水平半径5格，垂直半径2格
             for (int dx = -5; dx <= 5; dx++) {
@@ -949,6 +963,10 @@ public class CommercialWorkHandler {
         } catch (Exception e) {
         }
         return null;
+    }
+
+    public static void invalidateBuildingFileName(Path file) {
+        BUILDING_FILE_NAME_CACHE.remove(file);
     }
 
     private static String readBuildingFileName(Path skFile) throws java.io.IOException {
