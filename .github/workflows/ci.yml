@@ -1,0 +1,90 @@
+name: Forge CI
+
+on:
+  pull_request:
+    branches: [dev, main]
+  push:
+    branches: [dev, main]
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      source_sha:
+        description: Validated release commit
+        type: string
+        default: ''
+      mod_version:
+        description: Version read from the release commit
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: forge-ci-${{ github.workflow }}-${{ github.ref }}-${{ inputs.source_sha }}
+  cancel-in-progress: ${{ inputs.source_sha == '' }}
+
+jobs:
+  verify:
+    name: Forge 1.20.1 checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ inputs.source_sha || '' }}
+          persist-credentials: false
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5
+        with:
+          version: '2026.11.5'
+          install: false
+          cache: false
+      - uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5
+        if: inputs.source_sha == ''
+        with:
+          cache-read-only: ${{ github.event_name == 'pull_request' }}
+      - name: Verify Forge source
+        shell: bash
+        env:
+          SOURCE_SHA: ${{ inputs.source_sha }}
+        run: |
+          if [[ -f mise.toml ]]; then
+            mise trust mise.toml
+            mise install
+            task=check
+            if [[ -n "$SOURCE_SHA" ]]; then task=build; fi
+            mise run "$task" --no-daemon --console=plain
+          elif [[ -n "$SOURCE_SHA" ]]; then
+            # The first organization release predates the shared mise tasks.
+            mise exec java@17.0.21 -- sh ./gradlew build --no-daemon --console=plain
+          else
+            echo 'mise.toml is missing.' >&2
+            exit 1
+          fi
+      - name: Validate the release JAR
+        shell: bash
+        if: inputs.source_sha != ''
+        env:
+          SOURCE_SHA: ${{ inputs.source_sha }}
+          MOD_VERSION: ${{ inputs.mod_version }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          name="simukraft-$MOD_VERSION.jar"
+          jar="build/libs/$name"
+          test -s "$jar"
+          jar tf "$jar" > "$RUNNER_TEMP/simukraft-jar-entries"
+          grep -Fx LICENSE.txt "$RUNNER_TEMP/simukraft-jar-entries"
+          grep -Fx META-INF/mods.toml "$RUNNER_TEMP/simukraft-jar-entries"
+          grep -Fx simukraft.mixins.json "$RUNNER_TEMP/simukraft-jar-entries"
+          unzip -p "$jar" META-INF/mods.toml | grep -Fx "version=\"$MOD_VERSION\" #mandatory"
+          mkdir -p build/ci-release
+          cp -- "$jar" build/ci-release/
+          cd build/ci-release
+          sha256sum -- "$name" > SHA256SUMS.txt
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        if: inputs.source_sha != ''
+        with:
+          name: forge-release
+          path: build/ci-release/
+          if-no-files-found: error
+          retention-days: 14
