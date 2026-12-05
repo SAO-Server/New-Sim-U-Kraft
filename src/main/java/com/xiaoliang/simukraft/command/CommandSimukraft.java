@@ -35,6 +35,7 @@ public class CommandSimukraft {
         dispatcher.register(
             Commands.literal("simukraft")
                 .requires(source -> source.hasPermission(2))
+                .then(NewCityBuildingCommand.command())
                 // reload - 重载配置
                 .then(Commands.literal("reload")
                     .executes(context -> {

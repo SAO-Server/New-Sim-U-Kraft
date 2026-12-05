@@ -2,6 +2,8 @@ package com.xiaoliang.simukraft.building;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.storage.LevelResource;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -551,6 +553,27 @@ public class ControlBoxDataManager {
         }
     }
     
+    /** 返回由新城清单绑定的床脚或商业原料容器位置。 */
+    public static BlockPos getNewCityTarget(ServerLevel level, BlockPos pos, boolean residential) {
+        if (!Level.OVERWORLD.equals(level.dimension())) return null;
+        Path file = level.getServer().getWorldPath(WORLD_ROOT).resolve("simukraft")
+                .resolve(residential ? RESIDENCE_DIR : COMMERCIAL_DIR)
+                .resolve(pos.getX() + "_" + pos.getY() + "_" + pos.getZ() + ".sk");
+        if (!Files.isRegularFile(file)) return null;
+        try {
+            String value = readFieldFromSkFile(file.toFile(), "new_city_target:");
+            if (value == null) return null;
+            String[] xyz = value.split(",");
+            if (xyz.length == 3) {
+                return new BlockPos(Integer.parseInt(xyz[0].trim()), Integer.parseInt(xyz[1].trim()),
+                        Integer.parseInt(xyz[2].trim()));
+            }
+        } catch (IOException | NumberFormatException e) {
+            LOGGER.warn("Cannot read new-city target from {}", file, e);
+        }
+        return null;
+    }
+
     /**
      * 删除控制盒数据
      * @param server 服务器实例
@@ -767,13 +790,18 @@ public class ControlBoxDataManager {
      * 更新住宅控制盒的回家传送方向开关。
      */
     public static void updateResidentialHomeTeleportMode(MinecraftServer server, BlockPos pos, boolean homeTeleportToAbove) {
-        ControlBoxData data = readControlBox(server, pos, "residential");
-        if (data == null) {
-            return;
+        Path file = server.getWorldPath(WORLD_ROOT).resolve("simukraft").resolve(RESIDENCE_DIR)
+                .resolve(pos.getX() + "_" + pos.getY() + "_" + pos.getZ() + ".sk");
+        if (!Files.isRegularFile(file)) return;
+        try {
+            List<String> lines = Files.readAllLines(file);
+            String field = "home_teleport_to_above:";
+            lines.removeIf(line -> line.trim().startsWith(field));
+            lines.add(field + " " + homeTeleportToAbove);
+            Files.write(file, lines);
+        } catch (IOException e) {
+            LOGGER.warn("Cannot update residential teleport mode in {}", file, e);
         }
-        data.homeTeleportToAbove = homeTeleportToAbove;
-        writeControlBox(server, pos, data.type, data.buildingName, data.buildingFileName, RESIDENCE_DIR,
-                data.residentUuid, data.cityId, data.homeTeleportToAbove);
     }
 
     /**

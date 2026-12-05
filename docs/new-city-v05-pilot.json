@@ -1,0 +1,18 @@
+{
+  "dimension": "minecraft:overworld",
+  "cityId": "00000000-0000-0000-0000-000000000001",
+  "buildings": [
+    {"id":"R01-162","type":"residential","controlBox":[407,65,457],"entrance":[409,65,464],"buildingId":"R01-162","bedFoot":[403,65,453],"bedHead":[403,65,454]},
+    {"id":"R02-073","type":"residential","controlBox":[459,66,457],"entrance":[451,66,458],"buildingId":"R02-073","bedFoot":[462,66,454],"bedHead":[461,66,454]},
+    {"id":"R01-146","type":"residential","controlBox":[412,65,488],"entrance":[405,65,475],"buildingId":"R01-146","bedFoot":[409,65,488],"bedHead":[409,65,487]},
+    {"id":"R02-508","type":"residential","controlBox":[466,71,465],"entrance":[457,66,470],"buildingId":"R02-508","bedFoot":[467,71,466],"bedHead":[466,71,466]},
+    {"id":"R01-430","type":"residential","controlBox":[412,65,482],"entrance":[417,65,493],"buildingId":"R01-430","bedFoot":[414,65,482],"bedHead":[414,65,481]},
+    {"id":"R01-434","type":"residential","controlBox":[437,69,484],"entrance":[442,65,494],"buildingId":"R01-434","bedFoot":[439,69,483],"bedHead":[439,69,482]},
+    {"id":"R01-544","type":"residential","controlBox":[429,65,490],"entrance":[430,65,498],"buildingId":"R01-544","bedFoot":[426,65,487],"bedHead":[426,65,488]},
+    {"id":"R01-462","type":"residential","controlBox":[404,70,436],"entrance":[392,65,442],"buildingId":"R01-462","bedFoot":[405,70,437],"bedHead":[404,70,437]},
+    {"id":"R02-385","type":"residential","controlBox":[468,67,459],"entrance":[481,66,456],"buildingId":"R02-385","bedFoot":[470,67,458],"bedHead":[469,67,458]},
+    {"id":"R01-215","type":"residential","controlBox":[460,70,511],"entrance":[453,65,516],"buildingId":"R01-215","bedFoot":[461,70,512],"bedHead":[460,70,512]},
+    {"id":"R01-026","type":"commercial","controlBox":[426,65,470],"entrance":[429,65,467],"buildingId":"breadShop","container":[426,65,468]},
+    {"id":"R02-332","type":"warehouse","controlBox":[478,66,435],"entrance":[483,66,432],"container":[477,66,436]}
+  ]
+}

@@ -1954,6 +1954,15 @@ public class NPCRestHandler {
             return null;
         }
 
+        BlockPos registeredBed = com.xiaoliang.simukraft.building.ControlBoxDataManager.getNewCityTarget(
+                level, homePos, true);
+        if (registeredBed != null) {
+            if (!level.isLoaded(registeredBed)) return null;
+            var state = level.getBlockState(registeredBed);
+            return state.getBlock() instanceof BedBlock && state.getValue(BedBlock.PART) == BedPart.FOOT
+                    && findBedStandPos(level, registeredBed) != null ? registeredBed : null;
+        }
+
         // simukraft: 获取住宅建筑边界，使用建筑中心作为搜索中心
         BuildingBounds bounds = getResidenceBuildingBounds(level, homePos, npc);
 

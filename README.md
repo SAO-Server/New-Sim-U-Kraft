@@ -55,3 +55,5 @@ If you remember the charm of the old days but crave the polish of the new, this 
 ## Forge 1.20.1 开发
 
 开发使用 Java 17、Forge 47.4.4 和仓库自带的 Gradle Wrapper。在仓库根目录执行 `mise install` 与 `mise run check`。分支、PR 与自动发布流程见[贡献指南](CONTRIBUTING.md)。职业、岗位和建筑配置见[职业框架](docs/job-framework.md)。
+
+独立搭建的新城可按[新城建筑接入](docs/new-city-onboarding.md)登记住宅、商铺和物流仓库。
