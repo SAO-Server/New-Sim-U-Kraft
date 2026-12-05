@@ -6,8 +6,9 @@ import com.xiaoliang.simukraft.building.ConstructionTask;
 import com.xiaoliang.simukraft.building.ControlBoxDataManager;
 import com.xiaoliang.simukraft.building.IndustrialBuildingConfig;
 import com.xiaoliang.simukraft.building.IndustrialBuildingManager;
-import com.xiaoliang.simukraft.client.gui.ManifestScreen;
+import com.xiaoliang.simukraft.Simukraft;
 import com.xiaoliang.simukraft.entity.CustomEntity;
+import com.xiaoliang.simukraft.utils.ClientRuntimeBridge;
 import com.xiaoliang.simukraft.world.BuildBoxHiredData;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
@@ -27,8 +28,6 @@ import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.fml.DistExecutor;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
@@ -317,13 +316,12 @@ public class ManifestItem extends Item {
      * 打开清单界面
      */
     private void openManifestScreen(@Nonnull ItemStack stack) {
-        DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> {
-            if (net.minecraft.client.Minecraft.getInstance().level != null) {
-                net.minecraft.client.Minecraft.getInstance().setScreen(
-                    new ManifestScreen(stack)
-                );
-            }
-        });
+        try {
+            ClientRuntimeBridge.openScreen("com.xiaoliang.simukraft.client.gui.ManifestScreen",
+                    new Class<?>[]{ItemStack.class}, stack);
+        } catch (ReflectiveOperationException e) {
+            Simukraft.LOGGER.warn("Failed to open the manifest screen", e);
+        }
     }
 
     @Override

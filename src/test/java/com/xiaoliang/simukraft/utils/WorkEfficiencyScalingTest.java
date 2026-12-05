@@ -1,5 +1,7 @@
 package com.xiaoliang.simukraft.utils;
 
+import com.electronwill.nightconfig.core.CommentedConfig;
+import com.xiaoliang.simukraft.config.ServerConfig;
 import org.junit.jupiter.api.Test;
 
 import com.xiaoliang.simukraft.job.jobs.commercialgeneric.CommercialWorkHandler;
@@ -27,10 +29,19 @@ class WorkEfficiencyScalingTest {
 
     @Test
     void commercialEfficiencyKeepsGrowingAfterLevelSeven() {
-        float level7 = CommercialWorkHandler.getEfficiencyByLevel(7);
-        float level8 = CommercialWorkHandler.getEfficiencyByLevel(8);
+        CommentedConfig defaults = CommentedConfig.inMemory();
+        ServerConfig.SPEC.correct(defaults);
+        ServerConfig.SPEC.setConfig(defaults);
+        ServerConfig.clearCache();
+        try {
+            float level7 = CommercialWorkHandler.getEfficiencyByLevel(7);
+            float level8 = CommercialWorkHandler.getEfficiencyByLevel(8);
 
-        assertTrue(level8 > level7, "commercial efficiency should keep growing after level 7");
+            assertTrue(level8 > level7, "commercial efficiency should keep growing after level 7");
+        } finally {
+            ServerConfig.SPEC.setConfig(null);
+            ServerConfig.clearCache();
+        }
     }
 }
 

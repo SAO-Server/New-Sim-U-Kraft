@@ -239,6 +239,8 @@ tasks.named('processResources', ProcessResources).configure {
 
 // Example for how to get properties into the manifest for reading at runtime.
 tasks.named('jar', Jar).configure {
+    from 'LICENSE.txt'
+
     manifest {
         attributes([
                 'Specification-Title'     : mod_id,
