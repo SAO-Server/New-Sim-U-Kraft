@@ -1,0 +1,115 @@
+name: Forge Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing annotated tag on main
+        type: string
+        required: true
+      publish:
+        description: Publish the verified JAR to GitHub Releases
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: forge-release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  metadata:
+    name: Validate release tag
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+      source_sha: ${{ steps.tag.outputs.source_sha }}
+      mod_version: ${{ steps.tag.outputs.mod_version }}
+      prerelease: ${{ steps.tag.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check tag, main ancestry and mod version
+        id: tag
+        shell: bash
+        env:
+          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+          PUBLISH: ${{ inputs.publish }}
+        run: |
+          if [[ "$PUBLISH" == true && "$GITHUB_REF" != refs/heads/main ]]; then
+            echo 'Manual publishing must be dispatched from main.' >&2
+            exit 1
+          fi
+          if [[ ! "$RELEASE_TAG" =~ ^v[0-9][0-9A-Za-z._-]*$ ]]; then
+            echo 'Expected a version tag beginning with v.' >&2
+            exit 1
+          fi
+          ref="refs/tags/$RELEASE_TAG"
+          if [[ "$(git cat-file -t "$ref")" != tag ]]; then
+            echo 'The release tag must already exist and be annotated.' >&2
+            exit 1
+          fi
+          source_sha=$(git rev-parse "$ref^{commit}")
+          git merge-base --is-ancestor "$source_sha" refs/remotes/origin/main
+          mod_version=$(git show "$source_sha:gradle.properties" | sed -n 's/^mod_version=//p' | tr -d '\r')
+          if [[ "v$mod_version" != "$RELEASE_TAG" ]]; then
+            echo 'The tag does not match gradle.properties.' >&2
+            exit 1
+          fi
+          prerelease=false
+          if [[ "$mod_version" =~ ^[0-9]+(\.[0-9]+)*([ab][0-9]+|-(alpha|beta|rc)) ]]; then prerelease=true; fi
+          printf 'tag=%s\nsource_sha=%s\nmod_version=%s\nprerelease=%s\n' "$RELEASE_TAG" "$source_sha" "$mod_version" "$prerelease" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: metadata
+    uses: ./.github/workflows/ci.yml
+    with:
+      source_sha: ${{ needs.metadata.outputs.source_sha }}
+      mod_version: ${{ needs.metadata.outputs.mod_version }}
+    permissions:
+      contents: read
+
+  publish:
+    name: Publish verified GitHub Release
+    needs: [metadata, build]
+    if: github.event_name == 'push' || inputs.publish
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: forge-release
+          path: release-artifacts
+      - name: Verify and publish the JAR
+        working-directory: release-artifacts
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ needs.metadata.outputs.tag }}
+          SOURCE_SHA: ${{ needs.metadata.outputs.source_sha }}
+          MOD_VERSION: ${{ needs.metadata.outputs.mod_version }}
+          PRERELEASE: ${{ needs.metadata.outputs.prerelease }}
+        run: |
+          actual=$(gh api "repos/$GH_REPO/commits/$RELEASE_TAG" --jq .sha)
+          test "$actual" = "$SOURCE_SHA"
+          sha256sum --check SHA256SUMS.txt
+          jar="simukraft-$MOD_VERSION.jar"
+          test -s "$jar"
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            echo 'A release already exists for this tag. Existing releases are preserved.' >&2
+            exit 1
+          fi
+          flags=(--verify-tag --target "$SOURCE_SHA" --title "Forge 1.20.1 $RELEASE_TAG" --generate-notes --draft)
+          if [[ "$PRERELEASE" == true ]]; then flags+=(--prerelease --latest=false); fi
+          gh release create "$RELEASE_TAG" "${flags[@]}" "$jar" SHA256SUMS.txt
+          gh release edit "$RELEASE_TAG" --draft=false

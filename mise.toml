@@ -1,0 +1,27 @@
+[tools]
+java = "17.0.21"
+
+[tasks.check]
+description = "Run the Gradle verification tasks"
+run = "sh ./gradlew check"
+run_windows = "gradlew.bat check"
+
+[tasks.test]
+description = "Run the JUnit suite"
+run = "sh ./gradlew test"
+run_windows = "gradlew.bat test"
+
+[tasks.build]
+description = "Verify and package the Forge mod"
+run = "sh ./gradlew build"
+run_windows = "gradlew.bat build"
+
+[tasks.client]
+description = "Start the Forge development client"
+run = "sh ./gradlew runClient"
+run_windows = "gradlew.bat runClient"
+
+[tasks.server]
+description = "Start the Forge development server"
+run = "sh ./gradlew runServer"
+run_windows = "gradlew.bat runServer"
