@@ -26,3 +26,4 @@ forge*changelog.txt
 /maps/
 /.claude/settings.local.json
 /logs/
+mise.local.toml
