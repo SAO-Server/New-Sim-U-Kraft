@@ -24,6 +24,8 @@ public final class MedicalBuildingManager {
     private static final List<String> RESOURCE_CATEGORIES = List.of("public", "other");
     private static final Map<String, MedicalBuildingConfig> CACHE = new ConcurrentHashMap<>();
 
+    private static volatile Map<String, MedicalBuildingConfig> datapackConfigs = Map.of();
+
     private MedicalBuildingManager() {
     }
 
@@ -33,7 +35,17 @@ public final class MedicalBuildingManager {
         if (normalized == null) {
             return null;
         }
-        return CACHE.computeIfAbsent(normalized, MedicalBuildingManager::loadConfigInternal);
+        MedicalBuildingConfig override = datapackConfigs.get(normalized.toLowerCase(Locale.ROOT));
+        return override != null ? override : getBaseConfig(normalized);
+    }
+
+    @Nullable
+    static MedicalBuildingConfig getBaseConfig(String buildingFileName) {
+        return CACHE.computeIfAbsent(buildingFileName, MedicalBuildingManager::loadConfigInternal);
+    }
+
+    static void setDatapackConfigs(Map<String, MedicalBuildingConfig> configs) {
+        datapackConfigs = configs;
     }
 
     public static boolean isMedicalBuilding(@Nullable String buildingFileName) {

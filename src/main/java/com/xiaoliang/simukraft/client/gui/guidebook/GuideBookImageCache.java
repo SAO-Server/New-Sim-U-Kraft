@@ -228,7 +228,7 @@ public class GuideBookImageCache {
         }
         // 自动补全 guidebook/image/ 前缀
         String fullPath = path.startsWith("guidebook/image/") ? path : "guidebook/image/" + path;
-        return ResourceLocation.fromNamespaceAndPath(Simukraft.MOD_ID, fullPath);
+        return new ResourceLocation(Simukraft.MOD_ID, fullPath);
     }
 
     /**
@@ -237,7 +237,7 @@ public class GuideBookImageCache {
     @Nonnull
     private static synchronized ResourceLocation registerTexture(@Nonnull NativeImage image, @Nonnull String key) {
         String textureName = "guidebook_image_" + textureIdCounter++ + "_" + Math.abs(key.hashCode());
-        ResourceLocation location = ResourceLocation.fromNamespaceAndPath(Simukraft.MOD_ID, textureName);
+        ResourceLocation location = new ResourceLocation(Simukraft.MOD_ID, textureName);
         DynamicTexture dynamicTexture = new DynamicTexture(image);
         Minecraft.getInstance().getTextureManager().register(location, dynamicTexture);
         return location;

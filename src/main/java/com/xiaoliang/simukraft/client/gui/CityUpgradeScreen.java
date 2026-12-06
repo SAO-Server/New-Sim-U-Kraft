@@ -25,8 +25,8 @@ import java.util.Objects;
 @SuppressWarnings("null")
 public class CityUpgradeScreen extends Screen {
     private static final Logger LOGGER = LogUtils.getLogger();
-    private static final ResourceLocation UPGRADE_BG_TEXTURE = nn(ResourceLocation.fromNamespaceAndPath("simukraft", "textures/gui/updatabg.png"));
-    private static final ResourceLocation PANEL_BG_TEXTURE = nn(ResourceLocation.fromNamespaceAndPath("simukraft", "textures/gui/tan.png"));
+    private static final ResourceLocation UPGRADE_BG_TEXTURE = nn(new ResourceLocation("simukraft", "textures/gui/updatabg.png"));
+    private static final ResourceLocation PANEL_BG_TEXTURE = nn(new ResourceLocation("simukraft", "textures/gui/tan.png"));
     private static final int SCALE_FIT_WIDTH = 720;
     private static final int SCALE_FIT_HEIGHT = 420;
     private static final int COLOR_TEXT = 0xFF4F3928;

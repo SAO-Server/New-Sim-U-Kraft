@@ -45,7 +45,7 @@ public class UpdateScreen extends Screen {
     public static final PanoramaRenderer PANORAMA = createPanoramaRenderer();
 
     @Nonnull
-    private static final ResourceLocation LOGO_TEXTURE = nn(ResourceLocation.fromNamespaceAndPath(com.xiaoliang.simukraft.Simukraft.MOD_ID, "logo.png"));
+    private static final ResourceLocation LOGO_TEXTURE = nn(new ResourceLocation(com.xiaoliang.simukraft.Simukraft.MOD_ID, "logo.png"));
 
     @Nonnull
     private static <T> T nn(@Nullable T value) {
@@ -54,7 +54,7 @@ public class UpdateScreen extends Screen {
 
     @Nonnull
     private static CubeMap createPanoramaResources() {
-        return nn(new CubeMap(nn(ResourceLocation.fromNamespaceAndPath(com.xiaoliang.simukraft.Simukraft.MOD_ID, "textures/background/panorama"))));
+        return nn(new CubeMap(nn(new ResourceLocation(com.xiaoliang.simukraft.Simukraft.MOD_ID, "textures/background/panorama"))));
     }
 
     @Nonnull

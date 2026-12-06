@@ -20,10 +20,10 @@ import java.util.concurrent.ConcurrentHashMap;
 
 @SuppressWarnings("null")
 public class NetworkManager {
-    private static final String PROTOCOL_VERSION = "1";
+    private static final String PROTOCOL_VERSION = "2";
     private static final Map<UUID, HudSyncState> LAST_HUD_SYNC = new ConcurrentHashMap<>();
     public static final SimpleChannel INSTANCE = NetworkRegistry.newSimpleChannel(
-            ResourceLocation.fromNamespaceAndPath("simukraft", "main"),
+            new ResourceLocation("simukraft", "main"),
             () -> PROTOCOL_VERSION,
             PROTOCOL_VERSION::equals,
             PROTOCOL_VERSION::equals
@@ -811,6 +811,13 @@ public class NetworkManager {
                 ToggleBoundsDisplayPacket::encode,
                 ToggleBoundsDisplayPacket::new,
                 ToggleBoundsDisplayPacket::handle);
+
+        INSTANCE.registerMessage(id,
+                SyncBuildingDataPackPacket.class,
+                SyncBuildingDataPackPacket::encode,
+                SyncBuildingDataPackPacket::new,
+                SyncBuildingDataPackPacket::handle,
+                java.util.Optional.of(NetworkDirection.PLAY_TO_CLIENT));
     }
 
     public static void sendToPlayer(SyncDayPacket packet, ServerPlayer player) {

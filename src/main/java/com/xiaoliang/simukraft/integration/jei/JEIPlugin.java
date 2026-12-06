@@ -21,7 +21,7 @@ public class JEIPlugin implements IModPlugin {
 
     @Override
     public @Nonnull ResourceLocation getPluginUid() {
-        return nn(ResourceLocation.fromNamespaceAndPath("simukraft", "jei_plugin"));
+        return nn(new ResourceLocation("simukraft", "jei_plugin"));
     }
 
     @Override

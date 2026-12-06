@@ -29,7 +29,7 @@ public class WarehouseGridContainerScreen extends AbstractContainerScreen<Wareho
     private static final Logger LOGGER = LogManager.getLogger(WarehouseGridContainerScreen.class);
 
     @Nonnull
-    private static final ResourceLocation GUI_TEXTURE = nn(ResourceLocation.fromNamespaceAndPath("minecraft", "textures/gui/container/generic_54.png"));
+    private static final ResourceLocation GUI_TEXTURE = nn(new ResourceLocation("minecraft", "textures/gui/container/generic_54.png"));
 
     // 客户端缓存的物品数据
     private List<ItemStack> warehouseItems = new ArrayList<>();

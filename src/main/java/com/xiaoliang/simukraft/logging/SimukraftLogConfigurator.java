@@ -26,6 +26,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  */
 public final class SimukraftLogConfigurator {
     private static final String MOD_PACKAGE_PREFIX = "com.xiaoliang.simukraft";
+    private static final String DATAPACK_LOGGER = MOD_PACKAGE_PREFIX + ".building.BuildingDataPack";
     private static final String ERROR_PREFIX = "[EEE>_<] ";
     private static final String WRAPPER_NAME_PREFIX = "SimukraftWrapped-";
     private static final AtomicBoolean INSTALLED = new AtomicBoolean(false);
@@ -65,7 +66,8 @@ public final class SimukraftLogConfigurator {
     }
 
     private static boolean shouldSuppress(LogEvent event) {
-        return isSimukraftBackendLog(event) && event.getLevel() == Level.WARN;
+        return isSimukraftBackendLog(event) && event.getLevel() == Level.WARN
+                && !DATAPACK_LOGGER.equals(event.getLoggerName());
     }
 
     private static LogEvent prefixIfNeeded(LogEvent event) {

@@ -283,11 +283,5 @@
     "sounds": [
       "simukraft:block/build_box_break"
     ]
-  },
-  "music.first_dream": {
-    "subtitle": "simukraft.subtitle.music.first_dream",
-    "sounds": [
-      "simukraft:music/first_dream"
-    ]
   }
 }

@@ -73,6 +73,7 @@ public final class NPCFoodMarket {
 
         BlockPos shopPos = candidate.shopPos();
         if (npc.blockPosition().distSqr(Objects.requireNonNull(shopPos)) > MAX_DISTANCE_SQR) return null;
+        if (!level.isLoaded(shopPos)) return null;
 
         CommercialBuildingConfig config = CommercialBuildingManager.getConfig(candidate.buildingFileName());
         if (config == null) return null;
@@ -107,7 +108,7 @@ public final class NPCFoodMarket {
             if (food == null || food.getNutrition() <= 0) continue;
 
             double ratio = trade.getSellPrice() / food.getNutrition();
-            if (ratio < bestRatio) {
+            if (ratio < bestRatio && hasAvailableStock(level, shopPos, trade)) {
                 bestRatio = ratio;
                 best = new PurchasePlan(shopPos, candidate.buildingFileName(), trade.getItemId(), food.getNutrition(), trade.getSellPrice());
             }
@@ -227,21 +228,10 @@ public final class NPCFoodMarket {
                 return ItemStack.EMPTY;
             }
 
-            int availableStock;
-            if (trade != null && trade.requiresMaterial()) {
-                // 需要原料的商品：实时从箱子计算库存
-                availableStock = calculateStockFromMaterials(level, plan.shopPos(), trade);
-            } else {
-                // 不需要原料的商品：使用传统库存系统
-                CommercialHiredData.loadStockData(server);
-                CommercialHiredData.StockInfo stock = CommercialHiredData.getStock(plan.shopPos(), plan.itemId());
-                availableStock = stock != null ? stock.getCurrentStock() : 0;
-            }
-
-            if (availableStock < 1) return ItemStack.EMPTY;
+            if (!hasAvailableStock(level, plan.shopPos(), trade)) return ItemStack.EMPTY;
 
             // 扣除库存（需要原料的商品从箱子扣除，不需要的从库存扣除）
-            if (trade != null && trade.requiresMaterial()) {
+            if (trade.requiresMaterial()) {
                 for (CommercialBuildingConfig.MaterialRequirement requirement : trade.getRequiredMaterials()) {
                     ItemStack materialTemplate = parseItemStack(requirement.getItemId());
                     if (materialTemplate.isEmpty()) {
@@ -312,6 +302,16 @@ public final class NPCFoodMarket {
         return Double.parseDouble(String.format(Locale.US, "%.2f", v));
     }
 
+    private static boolean hasAvailableStock(ServerLevel level, BlockPos shopPos, CommercialBuildingConfig.TradeItem trade) {
+        if (!level.isLoaded(shopPos)) return false;
+        if (trade.requiresMaterial()) {
+            return calculateStockFromMaterials(level, shopPos, trade) > 0;
+        }
+        CommercialHiredData.loadStockData(level.getServer());
+        CommercialHiredData.StockInfo stock = CommercialHiredData.getStock(shopPos, trade.getItemId());
+        return stock != null && stock.getCurrentStock() > 0;
+    }
+
     /**
      * 从箱子中的原料计算可售库存
      */
@@ -357,7 +357,7 @@ public final class NPCFoodMarket {
                 for (int dy = -2; dy <= 2; dy++) {
                     for (int dz = -5; dz <= 5; dz++) {
                         BlockPos checkPos = centerPos.offset(dx, dy, dz);
-                        if (ContainerUtils.isContainer(level, checkPos)) {
+                        if (level.isLoaded(checkPos) && ContainerUtils.isContainer(level, checkPos)) {
                             totalCount += ContainerUtils.countItem(level, checkPos, itemTemplate);
                         }
                     }
@@ -386,7 +386,7 @@ public final class NPCFoodMarket {
                 for (int dy = -2; dy <= 2 && remaining > 0; dy++) {
                     for (int dz = -5; dz <= 5 && remaining > 0; dz++) {
                         BlockPos checkPos = centerPos.offset(dx, dy, dz);
-                        if (!ContainerUtils.isContainer(level, checkPos)) {
+                        if (!level.isLoaded(checkPos) || !ContainerUtils.isContainer(level, checkPos)) {
                             continue;
                         }
 
