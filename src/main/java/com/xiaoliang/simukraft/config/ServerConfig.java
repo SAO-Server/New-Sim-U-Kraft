@@ -294,6 +294,15 @@ public class ServerConfig {
         return (T) configCache.computeIfAbsent(key, k -> configValue.get());
     }
 
+    private static boolean getCachedBooleanOrDefault(String key, ForgeConfigSpec.ConfigValue<Boolean> configValue, boolean fallback) {
+        try {
+            return getCached(key, configValue);
+        } catch (IllegalStateException ignored) {
+            // 兼容单元测试或配置尚未挂载 Forge 上下文的场景
+            return fallback;
+        }
+    }
+
     private static <T> void setCached(String key, ForgeConfigSpec.ConfigValue<T> configValue, T value) {
         configCache.put(key, value);
         configValue.set(value);
@@ -456,7 +465,7 @@ public class ServerConfig {
     }
 
     public static boolean shouldForceLoadNpcChunks() {
-        return getCached("forceLoadNpcChunks", FORCE_LOAD_NPC_CHUNKS);
+        return getCachedBooleanOrDefault("forceLoadNpcChunks", FORCE_LOAD_NPC_CHUNKS, false);
     }
 
     public static boolean isOpacClaimsEnabled() {

@@ -956,6 +956,7 @@ public class WorldEvents {
         // simukraft: 服务器停止时保存已放置的建筑结构数据（支持一键拆除和NPC识别）
         com.xiaoliang.simukraft.building.PlacedBuildingManager.saveToWorld(event.getServer());
         com.xiaoliang.simukraft.utils.NpcChunkLoadManager.releaseAllForcedChunks(event.getServer());
+        com.xiaoliang.simukraft.utils.NPCEntityLocator.clearRestoreAttemptHistory();
 
         Simukraft.LOGGER.info("[WorldEvents] 动物生成数据、农田盒数据、建筑结构数据已保存，NPC任务调度器已关闭");
     }
