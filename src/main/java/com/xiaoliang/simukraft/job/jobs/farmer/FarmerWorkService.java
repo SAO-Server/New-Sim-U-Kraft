@@ -2,16 +2,24 @@ package com.xiaoliang.simukraft.job.jobs.farmer;
 
 import com.xiaoliang.simukraft.entity.CustomEntity;
 import com.xiaoliang.simukraft.entity.WorkStatus;
+import com.xiaoliang.simukraft.farmland.FarmlandPlot;
 import com.xiaoliang.simukraft.job.api.JobContext;
 import com.xiaoliang.simukraft.job.core.services.AbstractWorkService;
 import com.xiaoliang.simukraft.utils.NPCDataManager;
+import com.xiaoliang.simukraft.world.FarmlandHiredData;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.AttachedStemBlock;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.CropBlock;
+import net.minecraft.world.level.block.StemBlock;
+import net.minecraft.world.level.block.state.BlockState;
 
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
@@ -333,7 +341,7 @@ public class FarmerWorkService extends AbstractWorkService {
                     var state = level.getBlockState(pos);
                     var block = state.getBlock();
                     
-                    if (isMatureCrop(block)) {
+                    if (isVanillaFarmCrop(block)) {
                         level.scheduleTick(pos, block, 1);
                     }
                 }
@@ -344,13 +352,9 @@ public class FarmerWorkService extends AbstractWorkService {
     /**
      * 检查是否为普通作物（破坏式采集）
      */
-    private boolean isMatureCrop(net.minecraft.world.level.block.Block block) {
-        return block == net.minecraft.world.level.block.Blocks.WHEAT
-                || block == net.minecraft.world.level.block.Blocks.CARROTS
-                || block == net.minecraft.world.level.block.Blocks.POTATOES
-                || block == net.minecraft.world.level.block.Blocks.BEETROOTS
-                || block == net.minecraft.world.level.block.Blocks.PUMPKIN_STEM
-                || block == net.minecraft.world.level.block.Blocks.MELON_STEM;
+    private boolean isVanillaFarmCrop(Block block) {
+        return block == Blocks.WHEAT || block == Blocks.CARROTS || block == Blocks.POTATOES
+                || block == Blocks.BEETROOTS || block == Blocks.PUMPKIN_STEM || block == Blocks.MELON_STEM;
     }
 
     /**
@@ -451,19 +455,13 @@ public class FarmerWorkService extends AbstractWorkService {
             drops.addAll(dropsList);
         }
 
-        // 将掉落物存入箱子或丢在地上
-        for (net.minecraft.world.item.ItemStack drop : drops) {
-            if (!drop.isEmpty()) {
-                if (chestPos != null) {
-                    // 尝试存入箱子
-                    if (!insertIntoChest(level, chestPos, drop)) {
-                        // 箱子满了，丢在地上
-                        spawnItemAtPos(level, pos, drop);
-                    }
-                } else {
-                    // 没有绑定箱子，丢在地上
-                    spawnItemAtPos(level, pos, drop);
-                }
+        storeHarvest(level, pos, chestPos, drops);
+    }
+
+    private void storeHarvest(ServerLevel level, BlockPos pos, BlockPos chestPos, List<ItemStack> drops) {
+        for (ItemStack drop : drops) {
+            if (!drop.isEmpty() && (chestPos == null || !insertIntoChest(level, chestPos, drop))) {
+                spawnItemAtPos(level, pos, drop);
             }
         }
     }
@@ -539,12 +537,10 @@ public class FarmerWorkService extends AbstractWorkService {
      * menglannnn: 统一处理两种采集方式
      */
     private void harvestAndReplant(CustomEntity npc, BlockPos farmlandBoxPos, ServerLevel level) {
-        var plot = com.xiaoliang.simukraft.world.FarmlandHiredData.getSelectedPlot(farmlandBoxPos);
+        var plot = FarmlandHiredData.getSelectedPlot(farmlandBoxPos);
         if (plot == null) return;
 
-        String selectedCrop = com.xiaoliang.simukraft.world.FarmlandHiredData.getSelectedCrop(farmlandBoxPos);
-        if (selectedCrop == null) selectedCrop = "wheat";
-
+        BlockPos chestPos = FarmlandHiredData.getBoundChest(farmlandBoxPos);
         BlockPos min = plot.minPos();
         BlockPos max = plot.maxPos();
 
@@ -552,44 +548,50 @@ public class FarmerWorkService extends AbstractWorkService {
             for (int z = min.getZ(); z <= max.getZ(); z++) {
                 for (int y = min.getY(); y <= max.getY(); y++) {
                     BlockPos pos = new BlockPos(x, y, z);
+                    if (!level.isLoaded(pos)) continue;
                     var state = level.getBlockState(pos);
                     var block = state.getBlock();
 
-                    // 处理右键采摘作物
-                    if (isRightClickHarvestCrop(block)) {
-                        if (isRightClickCropMature(state)) {
-                            performRightClickHarvest(npc, pos, level);
-                        }
-                    }
-                    // 处理普通破坏式采集作物
-                    else if (isMatureCrop(block)) {
-                        level.destroyBlock(pos, false);
-
-                        BlockPos soilPos = pos.below();
-                        var soilState = level.getBlockState(soilPos);
-                        if (soilState.getBlock() instanceof net.minecraft.world.level.block.FarmBlock) {
-                            net.minecraft.world.item.ItemStack seed = getSeedStack(selectedCrop);
-                            if (!seed.isEmpty()) {
-                                level.setBlockAndUpdate(pos, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
-                                level.setBlockAndUpdate(soilPos, net.minecraft.world.level.block.Blocks.FARMLAND.defaultBlockState());
-                            }
-                        }
+                    if (block instanceof CropBlock crop && isVanillaFarmCrop(block) && crop.isMaxAge(state)) {
+                        harvestVanillaCrop(npc, level, pos, chestPos, state, crop);
+                    } else if (state.is(Blocks.ATTACHED_MELON_STEM) || state.is(Blocks.ATTACHED_PUMPKIN_STEM)) {
+                        harvestGourd(npc, level, pos, chestPos, state, plot);
+                    } else if (!(block instanceof StemBlock) && isRightClickHarvestCrop(block) && isRightClickCropMature(state)) {
+                        performRightClickHarvest(npc, pos, level);
                     }
                 }
             }
         }
     }
     
-    private net.minecraft.world.item.ItemStack getSeedStack(String crop) {
-        return switch (crop.toLowerCase()) {
-            case "wheat" -> new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.WHEAT_SEEDS);
-            case "carrot" -> new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.CARROT);
-            case "potato" -> new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.POTATO);
-            case "beetroot" -> new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.BEETROOT_SEEDS);
-            case "pumpkin" -> new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.PUMPKIN_SEEDS);
-            case "melon" -> new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.MELON_SEEDS);
-            default -> new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.WHEAT_SEEDS);
-        };
+    private void harvestVanillaCrop(CustomEntity npc, ServerLevel level, BlockPos pos, BlockPos chestPos,
+                                    BlockState state, CropBlock crop) {
+        List<ItemStack> drops = Block.getDrops(state, level, pos, null, npc, ItemStack.EMPTY);
+        ItemStack seed = crop.getCloneItemStack(level, pos, state);
+        if (!level.setBlockAndUpdate(pos, crop.getStateForAge(0))) return;
+
+        for (ItemStack drop : drops) {
+            if (drop.is(seed.getItem())) {
+                drop.shrink(1);
+                break;
+            }
+        }
+        storeHarvest(level, pos, chestPos, drops);
+    }
+
+    private void harvestGourd(CustomEntity npc, ServerLevel level, BlockPos stemPos, BlockPos chestPos,
+                              BlockState stem, FarmlandPlot plot) {
+        BlockPos fruitPos = stemPos.relative(stem.getValue(AttachedStemBlock.FACING));
+        if (!level.isLoaded(fruitPos) || !plot.intersects(new FarmlandPlot(fruitPos, fruitPos))) return;
+
+        Block fruit = stem.is(Blocks.ATTACHED_MELON_STEM) ? Blocks.MELON : Blocks.PUMPKIN;
+        BlockState fruitState = level.getBlockState(fruitPos);
+        if (!fruitState.is(fruit)) return;
+
+        List<ItemStack> drops = Block.getDrops(fruitState, level, fruitPos, null, npc, ItemStack.EMPTY);
+        if (level.destroyBlock(fruitPos, false)) {
+            storeHarvest(level, fruitPos, chestPos, drops);
+        }
     }
 
     private boolean needsPositionRecovery(CustomEntity npc, BlockPos farmlandBoxPos) {

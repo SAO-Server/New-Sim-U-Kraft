@@ -132,7 +132,6 @@ public class WorldEvents {
         }
 
         PerformanceMonitor.endSection(serverLevel, "world.tick", worldTickStart);
-        PerformanceMonitor.tick(serverLevel);
     }
 
     /**
@@ -531,6 +530,7 @@ public class WorldEvents {
     @SubscribeEvent
     public static void onServerStarting(ServerStartingEvent event) {
         Simukraft.LOGGER.info("[WorldEvents] onServerStarting");
+        PerformanceMonitor.reset();
         NotificationServiceManager.bindServer(event.getServer());
 
         // 服务器启动时初始化SK文件缓存

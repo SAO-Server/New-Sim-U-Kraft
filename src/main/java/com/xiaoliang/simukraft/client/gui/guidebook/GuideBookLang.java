@@ -38,7 +38,7 @@ public class GuideBookLang {
         String langCode = Minecraft.getInstance().getLanguageManager().getSelected();
 
         // 尝试加载当前语言
-        ResourceLocation langLocation = ResourceLocation.fromNamespaceAndPath(
+        ResourceLocation langLocation = new ResourceLocation(
                 Simukraft.MOD_ID, LANG_PATH + "/" + langCode + ".json");
 
         resourceManager.getResource(langLocation).ifPresentOrElse(
@@ -65,7 +65,7 @@ public class GuideBookLang {
      * 加载备用语言（英文）
      */
     private static void loadFallback(@Nonnull ResourceManager resourceManager) {
-        ResourceLocation fallbackLocation = ResourceLocation.fromNamespaceAndPath(
+        ResourceLocation fallbackLocation = new ResourceLocation(
                 Simukraft.MOD_ID, LANG_PATH + "/en_us.json");
 
         resourceManager.getResource(fallbackLocation).ifPresent(resource -> {

@@ -35,7 +35,9 @@ public class CommercialBuildingManager {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final Gson gson = new Gson();
     private static final Map<String, CommercialBuildingConfig> buildingConfigs = new ConcurrentHashMap<>();
-    private static boolean initialized = false;
+    private static Map<String, CommercialBuildingConfig> datapackConfigs = Map.of();
+    private static volatile Map<String, CommercialBuildingConfig> effectiveConfigs = Map.of();
+    private static volatile boolean initialized = false;
     
     // 默认配置文件路径（JAR资源内）
     private static final String DEFAULT_CONFIG_PATH = "assets/simukraft/building/commercial";
@@ -53,7 +55,7 @@ public class CommercialBuildingManager {
      * 初始化并加载所有商业建筑配置
      * @param server 服务器实例，如果为null则只从JAR资源复制默认配置
      */
-    public static void init(MinecraftServer server) {
+    public static synchronized void init(MinecraftServer server) {
         if (initialized) {
             return;
         }
@@ -74,6 +76,7 @@ public class CommercialBuildingManager {
         // 从用户目录加载配置
         loadConfigsFromUserDir();
         
+        refreshEffectiveConfigs();
         initialized = true;
         LOGGER.info("[CommercialBuildingManager] 已加载 {} 个商业建筑配置", buildingConfigs.size());
     }
@@ -200,7 +203,7 @@ public class CommercialBuildingManager {
                             loadJsonConfigFromDisk(config, jsonFile);
                         }
 
-                        buildingConfigs.put(buildingId.toLowerCase(), config);
+                        buildingConfigs.put(buildingId.toLowerCase(Locale.ROOT), config);
                     }
                 }
             }
@@ -213,16 +216,31 @@ public class CommercialBuildingManager {
     /**
      * 重新加载配置
      */
-    public static void reload(MinecraftServer server) {
+    public static synchronized void reload(MinecraftServer server) {
         initialized = false;
         init(server);
     }
     
+    static synchronized CommercialBuildingConfig getBaseConfig(String id) {
+        return buildingConfigs.get(id);
+    }
+
+    static synchronized void setDatapackConfigs(Map<String, CommercialBuildingConfig> configs) {
+        datapackConfigs = configs;
+        refreshEffectiveConfigs();
+    }
+
+    private static void refreshEffectiveConfigs() {
+        Map<String, CommercialBuildingConfig> merged = new HashMap<>(buildingConfigs);
+        merged.putAll(datapackConfigs);
+        effectiveConfigs = Map.copyOf(merged);
+    }
+
     /**
      * 获取所有建筑配置
      */
     public static Collection<CommercialBuildingConfig> getAllConfigs() {
-        return buildingConfigs.values();
+        return effectiveConfigs.values();
     }
     
     /**
@@ -232,12 +250,12 @@ public class CommercialBuildingManager {
         if (buildingId == null || buildingId.isBlank()) {
             return null;
         }
-        String normalizedId = buildingId.toLowerCase();
-        CommercialBuildingConfig config = buildingConfigs.get(normalizedId);
+        String normalizedId = buildingId.toLowerCase(Locale.ROOT);
+        CommercialBuildingConfig config = effectiveConfigs.get(normalizedId);
         // 仅在尚未初始化时触发一次延迟加载，避免配置缺失时反复全量重载
         if (config == null && !initialized) {
             init(null);
-            config = buildingConfigs.get(normalizedId);
+            config = effectiveConfigs.get(normalizedId);
         }
         return config;
     }
@@ -252,7 +270,7 @@ public class CommercialBuildingManager {
         }
 
         String normalizedJobType = jobType.trim();
-        for (CommercialBuildingConfig config : buildingConfigs.values()) {
+        for (CommercialBuildingConfig config : effectiveConfigs.values()) {
             if (config == null) {
                 continue;
             }
@@ -275,7 +293,7 @@ public class CommercialBuildingManager {
      */
     public static List<CommercialBuildingConfig> getConfigsByShopMode(CommercialBuildingConfig.ShopMode shopMode) {
         List<CommercialBuildingConfig> result = new ArrayList<>();
-        for (CommercialBuildingConfig config : buildingConfigs.values()) {
+        for (CommercialBuildingConfig config : effectiveConfigs.values()) {
             if (config.getShopMode() == shopMode) {
                 result.add(config);
             }
@@ -422,7 +440,7 @@ public class CommercialBuildingManager {
     /**
      * 解析JSON配置
      */
-    private static void parseJsonConfig(CommercialBuildingConfig config, JsonObject json) {
+    static void parseJsonConfig(CommercialBuildingConfig config, JsonObject json) {
         // 基础信息
         if (json.has("jobType")) {
             config.setJobType(json.get("jobType").getAsString());
@@ -539,7 +557,7 @@ public class CommercialBuildingManager {
      * 检查是否存在指定建筑的配置
      */
     public static boolean hasConfig(String buildingId) {
-        return buildingConfigs.containsKey(buildingId.toLowerCase());
+        return effectiveConfigs.containsKey(buildingId.toLowerCase(Locale.ROOT));
     }
     
     /**

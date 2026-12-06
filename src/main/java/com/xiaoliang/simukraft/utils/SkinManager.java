@@ -208,7 +208,7 @@ public class SkinManager {
         if (skinPath == null || skinPath.isEmpty()) {
             return null;
         }
-        return ResourceLocation.fromNamespaceAndPath(Simukraft.MOD_ID, "textures/" + skinPath + ".png");
+        return new ResourceLocation(Simukraft.MOD_ID, "textures/" + skinPath + ".png");
     }
 
     /**

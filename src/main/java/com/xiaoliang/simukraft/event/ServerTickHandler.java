@@ -107,6 +107,7 @@ public class ServerTickHandler {
                 submitRestStatusTasks(server);
                 PerformanceMonitor.endSection(overworld, "server.restScheduler", restScheduleStart);
             }
+            PerformanceMonitor.tick(overworld);
         }
     }
 

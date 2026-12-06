@@ -1,5 +1,61 @@
 # SimuKraft 职业框架文档
 
+## 用数据包编写建筑与职业规则
+
+在存档的 `datapacks/<包名>/` 下准备 `pack.mcmeta`，Forge 1.20.1 的数据包 `pack_format` 用 `15`。把规则 JSON 放在下表路径，进入存档或运行 `/reload` 后生效。
+
+```json
+{"pack":{"pack_format":15,"description":"Sim-U-Kraft 建筑规则"}}
+```
+
+| 路径 | 可配置内容 |
+| --- | --- |
+| `data/<命名空间>/recipes/<配方名>.json` | Minecraft 原版合成、烧炼等配方，使用对应原版配方格式 |
+| `data/simukraft/simukraft_buildings/industry/<建筑id>.json` | 工业岗位显示名、手持物、班次、午休、原料、产物、多个生产配方和提示 |
+| `data/simukraft/simukraft_buildings/commercial/<建筑id>.json` | 商业岗位显示名、手持物、班次、午休、交易方向、商品、收购、价格、库存、补货、原料和提示 |
+| `data/simukraft/simukraft_buildings/medical/<建筑id>.json` | 医疗建筑的 `canParturition` 分娩规则 |
+
+`<建筑id>` 是现有 `.sk` 文件去掉扩展名后的全小写名称，例如 `cheesefactory`、`breadshop`、`yy`。旧建筑的文件名、`jobType` 和存档身份继续由现有配置决定。新增建筑结构需要现有的 `.sk` 和结构文件，新增一种工作流程需要实现现有 `JobDefinition`。
+
+工业示例写入 `…/industry/mill.json`。`materials`、`products`、`recipes` 按整组替换，配方的 `recipeId` 在同一建筑内唯一。修改已使用的配方时，保留原 `recipeId` 即可让现有选择继续指向它。
+
+```json
+{
+  "jobName": "谷物加工员",
+  "workTime": {"start": 1000, "end": 11000},
+  "hasLunchBreak": true,
+  "recipes": [
+    {
+      "recipeId": "pack_bread",
+      "recipeName": "加工面包",
+      "materials": [{"item": "minecraft:wheat", "count": 3, "consume": true}],
+      "products": [{"item": "minecraft:bread", "baseAmount": 1, "probability": 1}]
+    }
+  ]
+}
+```
+
+商业示例写入 `…/commercial/breadshop.json`。`shopMode` 支持 `NPC_SELL`、`PLAYER_SELL` 和 `MIXED`。`trades` 和 `buyTrades` 分别整组替换。同一列表中每个物品只出现一次。`trades` 的 `requiredMaterials` 可指定补货所需原料。
+
+```json
+{
+  "shopMode": "NPC_SELL",
+  "restockTime": 2000,
+  "trades": [
+    {"item": "minecraft:bread", "sellPrice": 0.5, "maxStock": 64, "restockAmount": 16, "retail": true,
+     "requiredMaterials": [{"item": "minecraft:wheat", "count": 3, "consume": true}]}
+  ]
+}
+```
+
+医疗示例写入 `…/medical/yy.json`。`buildingId` 保留 `.sk` 文件的原始大小写，若原名本来就是小写，可以省略该字段。
+
+```json
+{"buildingId": "YY", "canParturition": false}
+```
+
+原有 `simukraftbuilding/` 配置作为默认值，JSON 中省略的字段沿用本地配置。班次使用游戏内一天的 tick，整班从 `workTime.start` 到 `workTime.end`。物品用 `minecraft:wheat` 这样的注册 ID。服务器解析并校验每个文件，记录被跳过的无效规则，并在登录或重载完成后同步有效覆盖。开着的建筑界面可以关闭后重开以刷新。联机时客户端与服务端需一起更新模组。
+
 ## 目录结构
 
 ### 整体架构

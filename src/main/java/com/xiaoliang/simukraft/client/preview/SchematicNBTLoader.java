@@ -165,7 +165,7 @@ public class SchematicNBTLoader {
 
     private static BlockState parseBlockState(CompoundTag stateTag) {
         String blockName = stateTag.getString("Name");
-        Block block = ForgeRegistries.BLOCKS.getValue(ResourceLocation.parse(blockName));
+        Block block = ForgeRegistries.BLOCKS.getValue(new ResourceLocation(blockName));
 
         if (block == null) {
             Simukraft.LOGGER.warn(Component.translatable("message.preview.nbt_loader.block_not_found", blockName).getString());
@@ -190,7 +190,7 @@ public class SchematicNBTLoader {
 
     private static BlockState parseBlockName(String blockName) {
         try {
-            ResourceLocation blockId = ResourceLocation.parse(blockName);
+            ResourceLocation blockId = new ResourceLocation(blockName);
             Block block = ForgeRegistries.BLOCKS.getValue(blockId);
             return block != null ? block.defaultBlockState() : null;
         } catch (Exception e) {

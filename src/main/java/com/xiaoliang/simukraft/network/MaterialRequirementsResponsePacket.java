@@ -96,7 +96,7 @@ public class MaterialRequirementsResponsePacket {
     @OnlyIn(Dist.CLIENT)
     private static ItemStack createItemStackFromBlockId(String blockId) {
         try {
-            net.minecraft.resources.ResourceLocation resourceLocation = net.minecraft.resources.ResourceLocation.parse(blockId);
+            net.minecraft.resources.ResourceLocation resourceLocation = new net.minecraft.resources.ResourceLocation(blockId);
             net.minecraft.world.level.block.Block block = net.minecraftforge.registries.ForgeRegistries.BLOCKS.getValue(resourceLocation);
             if (block != null && block.asItem() != Items.AIR) {
                 return new ItemStack(block.asItem());

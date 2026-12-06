@@ -30,7 +30,7 @@ public class ModConfigScreen extends Screen {
     public static final PanoramaRenderer PANORAMA = createPanoramaRenderer();
 
     // Logo 相关
-    private static final ResourceLocation LOGO_TEXTURE = nn(ResourceLocation.fromNamespaceAndPath(Simukraft.MOD_ID, "logo.png"));
+    private static final ResourceLocation LOGO_TEXTURE = nn(new ResourceLocation(Simukraft.MOD_ID, "logo.png"));
     private static final int LOGO_WIDTH_BASE = 200;
     private static final int LOGO_HEIGHT_BASE = 60;
 
@@ -67,7 +67,7 @@ public class ModConfigScreen extends Screen {
 
     @Nonnull
     private static CubeMap createPanoramaResources() {
-        return nn(new CubeMap(nn(ResourceLocation.fromNamespaceAndPath(Simukraft.MOD_ID, "textures/background/panorama"))));
+        return nn(new CubeMap(nn(new ResourceLocation(Simukraft.MOD_ID, "textures/background/panorama"))));
     }
 
     @Nonnull

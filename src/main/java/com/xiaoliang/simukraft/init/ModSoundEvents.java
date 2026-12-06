@@ -45,12 +45,11 @@ public class ModSoundEvents {
     public static final RegistryObject<SoundEvent> BUILDING_START = registerSoundEvent("construction.start");
     public static final RegistryObject<SoundEvent> FARMLAND_BOX_PLACE = registerSoundEvent("block.farmland_box.place");
     public static final RegistryObject<SoundEvent> FARMLAND_BOX_BREAK = registerSoundEvent("block.farmland_box.break");
-    public static final RegistryObject<SoundEvent> FIRST_DREAM = registerSoundEvent("music.first_dream");
 
 
     private static RegistryObject<SoundEvent> registerSoundEvent(String path) {
         String safePath = Objects.requireNonNull(path);
-        ResourceLocation location = Objects.requireNonNull(ResourceLocation.fromNamespaceAndPath(Simukraft.MOD_ID, safePath));
+        ResourceLocation location = Objects.requireNonNull(new ResourceLocation(Simukraft.MOD_ID, safePath));
         return SOUND_EVENTS.register(safePath, () -> SoundEvent.createVariableRangeEvent(location));
     }
 }

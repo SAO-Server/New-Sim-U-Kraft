@@ -22,15 +22,15 @@ import java.util.Objects;
  */
 @SuppressWarnings("null")
 public class GuideBookScreen extends Screen {
-    private static final ResourceLocation COVER_ICON_TEXTURE = ResourceLocation.fromNamespaceAndPath(
+    private static final ResourceLocation COVER_ICON_TEXTURE = new ResourceLocation(
             Simukraft.MOD_ID, "textures/gui/guide_book_cover_icon.png");
-    private static final ResourceLocation TAB_CITY_TEXTURE = ResourceLocation.fromNamespaceAndPath(
+    private static final ResourceLocation TAB_CITY_TEXTURE = new ResourceLocation(
             Simukraft.MOD_ID, "textures/gui/guide_book/tab_city.png");
-    private static final ResourceLocation TAB_COMMERCE_TEXTURE = ResourceLocation.fromNamespaceAndPath(
+    private static final ResourceLocation TAB_COMMERCE_TEXTURE = new ResourceLocation(
             Simukraft.MOD_ID, "textures/gui/guide_book/tab_commerce.png");
-    private static final ResourceLocation TAB_LOGISTICS_TEXTURE = ResourceLocation.fromNamespaceAndPath(
+    private static final ResourceLocation TAB_LOGISTICS_TEXTURE = new ResourceLocation(
             Simukraft.MOD_ID, "textures/gui/guide_book/tab_logistics.png");
-    private static final ResourceLocation TAB_RETURN_TEXTURE = ResourceLocation.fromNamespaceAndPath(
+    private static final ResourceLocation TAB_RETURN_TEXTURE = new ResourceLocation(
             Simukraft.MOD_ID, "textures/gui/guide_book/tab_return.png");
     private static final int COVER_FRONT_BORDER_COLOR = 0x081B38;
     private static final int COVER_FRONT_FILL_COLOR = 0x1B447D;
@@ -799,7 +799,7 @@ public class GuideBookScreen extends Screen {
     private ResourceLocation getTabTexture(GuideBookPage page) {
         String icon = page.getTabIcon();
         if (icon != null && !icon.isEmpty()) {
-            return ResourceLocation.fromNamespaceAndPath(Simukraft.MOD_ID, "textures/gui/guide_book/" + icon + ".png");
+            return new ResourceLocation(Simukraft.MOD_ID, "textures/gui/guide_book/" + icon + ".png");
         }
         // 默认图标
         return switch (page.getId()) {

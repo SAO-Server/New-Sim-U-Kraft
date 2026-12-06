@@ -41,7 +41,7 @@ public class GuideBookLoader extends SimplePreparableReloadListener<Map<String, 
         Map<String, GuideBookPage> loadedPages = new HashMap<>();
 
         // 加载索引文件
-        ResourceLocation indexLocation = ResourceLocation.fromNamespaceAndPath(Simukraft.MOD_ID, GUIDEBOOK_PATH + "/" + INDEX_FILE);
+        ResourceLocation indexLocation = new ResourceLocation(Simukraft.MOD_ID, GUIDEBOOK_PATH + "/" + INDEX_FILE);
         try {
             resourceManager.getResource(indexLocation).ifPresent(resource -> {
                 try (InputStreamReader reader = new InputStreamReader(resource.open(), StandardCharsets.UTF_8)) {
@@ -73,7 +73,7 @@ public class GuideBookLoader extends SimplePreparableReloadListener<Map<String, 
     }
 
     private static void loadPageFile(ResourceManager resourceManager, String fileName, Map<String, GuideBookPage> loadedPages) {
-        ResourceLocation location = ResourceLocation.fromNamespaceAndPath(Simukraft.MOD_ID, GUIDEBOOK_PATH + "/" + fileName);
+        ResourceLocation location = new ResourceLocation(Simukraft.MOD_ID, GUIDEBOOK_PATH + "/" + fileName);
         Simukraft.LOGGER.info("GuideBookLoader: Attempting to load {}", location);
 
         var resourceOpt = resourceManager.getResource(location);
@@ -183,7 +183,7 @@ public class GuideBookLoader extends SimplePreparableReloadListener<Map<String, 
         Map<String, GuideBookPage> loadedPages = new HashMap<>();
 
         // 加载索引文件
-        ResourceLocation indexLocation = ResourceLocation.fromNamespaceAndPath(Simukraft.MOD_ID, GUIDEBOOK_PATH + "/" + INDEX_FILE);
+        ResourceLocation indexLocation = new ResourceLocation(Simukraft.MOD_ID, GUIDEBOOK_PATH + "/" + INDEX_FILE);
         Simukraft.LOGGER.info("GuideBookLoader: Loading index from {}", indexLocation);
 
         try {
@@ -244,7 +244,7 @@ public class GuideBookLoader extends SimplePreparableReloadListener<Map<String, 
             Map<String, GuideBookPage> loadedPages = new HashMap<>();
 
             // 加载索引文件
-            ResourceLocation indexLocation = ResourceLocation.fromNamespaceAndPath(Simukraft.MOD_ID, GUIDEBOOK_PATH + "/" + INDEX_FILE);
+            ResourceLocation indexLocation = new ResourceLocation(Simukraft.MOD_ID, GUIDEBOOK_PATH + "/" + INDEX_FILE);
             try {
                 resourceManager.getResource(indexLocation).ifPresent(resource -> {
                     try (InputStreamReader reader = new InputStreamReader(resource.open(), StandardCharsets.UTF_8)) {

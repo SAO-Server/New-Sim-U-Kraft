@@ -1,8 +1,6 @@
 package com.xiaoliang.simukraft.utils;
 
-import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.level.Level;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
@@ -11,6 +9,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 
@@ -20,13 +19,13 @@ import java.util.concurrent.atomic.AtomicLong;
  */
 public final class PerformanceMonitor {
     private static final Logger LOGGER = LogManager.getLogger();
-    private static final long REPORT_INTERVAL_TICKS = 600L;
+    private static final long REPORT_INTERVAL_NANOS = TimeUnit.MINUTES.toNanos(10);
     private static final int TOP_SECTION_LIMIT = 8;
     private static final AtomicBoolean DISABLED = new AtomicBoolean(false);
 
     private static final Map<String, SectionStat> SECTION_STATS = new ConcurrentHashMap<>();
     private static final Map<String, NumericStat> NUMERIC_STATS = new ConcurrentHashMap<>();
-    private static final Map<ResourceKey<Level>, Long> LAST_REPORT_TICKS = new ConcurrentHashMap<>();
+    private static long lastReportNanos;
 
     private PerformanceMonitor() {
     }
@@ -67,24 +66,24 @@ public final class PerformanceMonitor {
         NUMERIC_STATS.computeIfAbsent(metricName, ignored -> new NumericStat()).record(value);
     }
 
+    /** 开始新的服务端统计周期，清除上一存档的数据。 */
+    public static void reset() {
+        SECTION_STATS.clear();
+        NUMERIC_STATS.clear();
+        DISABLED.set(false);
+        lastReportNanos = System.nanoTime();
+    }
+
+    /** 在服务端 tick 结束时按实际经过时间汇总各维度采样。 */
     public static void tick(ServerLevel level) {
-        if (DISABLED.get()) {
+        if (DISABLED.get() || level == null) {
             return;
         }
-        if (level == null || level.isClientSide()) {
+        long now = System.nanoTime();
+        if (now - lastReportNanos < REPORT_INTERVAL_NANOS) {
             return;
         }
-
-        long gameTime = level.getGameTime();
-        Long lastTick = LAST_REPORT_TICKS.putIfAbsent(level.dimension(), gameTime);
-        if (lastTick == null) {
-            return;
-        }
-        if (gameTime - lastTick < REPORT_INTERVAL_TICKS) {
-            return;
-        }
-
-        LAST_REPORT_TICKS.put(level.dimension(), gameTime);
+        lastReportNanos = now;
         try {
             flush(level);
         } catch (Throwable throwable) {
@@ -123,9 +122,7 @@ public final class PerformanceMonitor {
         long timeOfDay = level.getDayTime() % 24000L;
 
         StringBuilder builder = new StringBuilder();
-        builder.append("[Perf] dim=")
-                .append(level.dimension().location())
-                .append(" tick=")
+        builder.append("[Perf] scope=server tick=")
                 .append(level.getGameTime())
                 .append(" timeOfDay=")
                 .append(timeOfDay)

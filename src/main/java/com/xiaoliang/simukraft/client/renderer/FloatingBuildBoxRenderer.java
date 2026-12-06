@@ -15,7 +15,7 @@ import net.minecraft.resources.ResourceLocation;
 @SuppressWarnings("null")
 public class FloatingBuildBoxRenderer extends EntityRenderer<FloatingBuildBoxEntity> {
     private static final ResourceLocation TEXTURE = 
-            ResourceLocation.fromNamespaceAndPath(Simukraft.MOD_ID, "textures/entity/floating_build_box.png");
+            new ResourceLocation(Simukraft.MOD_ID, "textures/entity/floating_build_box.png");
     
     private final FloatingBuildBoxModel model;
 

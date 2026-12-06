@@ -721,9 +721,9 @@ public class IndustrialControlBoxLDLibScreen extends ModularUIGuiContainer {
         private Item parseItemId(String itemId) {
             try {
                 if (itemId.contains(":")) {
-                    return ForgeRegistries.ITEMS.getValue(ResourceLocation.parse(itemId));
+                    return ForgeRegistries.ITEMS.getValue(new ResourceLocation(itemId));
                 } else {
-                    return ForgeRegistries.ITEMS.getValue(ResourceLocation.fromNamespaceAndPath("minecraft", itemId));
+                    return ForgeRegistries.ITEMS.getValue(new ResourceLocation("minecraft", itemId));
                 }
             } catch (Exception e) {
                 return null;

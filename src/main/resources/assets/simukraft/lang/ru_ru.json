@@ -1620,7 +1620,6 @@
   "advancement.simukraft.logistics_server.description": "Логистика....бла-бла......",
   "advancement.simukraft.logistics_client.title": "Логистика должна доставлять",
   "advancement.simukraft.logistics_client.description": "Доставят прямо домой... ура!",
-  "simukraft.subtitle.music.first_dream": "Пробуждение от долгого сна",
   "notify.title.official_added": "Назначение чиновника",
   "notify.content.official_added": "Вы назначены чиновником города %s!",
   "notify.title.restock": "Пополнение лавки",

@@ -27,14 +27,14 @@ public class UpdateNotificationButton extends Button {
 
 
     @Nonnull
-    private static final ResourceLocation SETTING_ICON = nn(ResourceLocation.fromNamespaceAndPath(
+    private static final ResourceLocation SETTING_ICON = nn(new ResourceLocation(
             "simukraft", "textures/gui/setting_icon.png"));
     @Nonnull
-    private static final ResourceLocation SIMUKRAFT_ICON = nn(ResourceLocation.fromNamespaceAndPath(
+    private static final ResourceLocation SIMUKRAFT_ICON = nn(new ResourceLocation(
             "simukraft", "textures/gui/icon.png"));
 
     @Nonnull
-    private static final ResourceLocation WIDGETS_TEXTURE = nn(ResourceLocation.fromNamespaceAndPath(
+    private static final ResourceLocation WIDGETS_TEXTURE = nn(new ResourceLocation(
             "simukraft", "textures/gui/widgets.png"));
 
     // 动画相关
