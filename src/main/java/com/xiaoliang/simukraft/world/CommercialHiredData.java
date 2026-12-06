@@ -464,7 +464,7 @@ public class CommercialHiredData {
     }
 
     public static CustomEntity findNPCByUuid(MinecraftServer server, UUID uuid) {
-        return NPCEntityLocator.findNpc(server, uuid, true);
+        return NPCEntityLocator.findLoadedNpc(server, uuid);
     }
 
     public static String getJobType(MinecraftServer server, BlockPos pos) {

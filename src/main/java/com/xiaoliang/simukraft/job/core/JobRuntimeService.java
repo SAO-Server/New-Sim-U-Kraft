@@ -1,7 +1,9 @@
 package com.xiaoliang.simukraft.job.core;
 
-import com.xiaoliang.simukraft.Simukraft;
+import com.mojang.logging.LogUtils;
 import com.xiaoliang.simukraft.employment.domain.EmploymentAssignment;
+import org.slf4j.Logger;
+import com.xiaoliang.simukraft.employment.domain.JobType;
 import com.xiaoliang.simukraft.entity.CustomEntity;
 import com.xiaoliang.simukraft.entity.WorkStatus;
 import com.xiaoliang.simukraft.entity.WorkSubState;
@@ -24,9 +26,17 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
+import java.util.function.Function;
+import javax.annotation.Nullable;
 
 public final class JobRuntimeService {
-    private static final JobRuntimeService INSTANCE = new JobRuntimeService(EmploymentAssignmentProvider.legacy());
+    private static final Logger LOGGER = LogUtils.getLogger();
+    private static final JobRuntimeService INSTANCE = new JobRuntimeService(
+            EmploymentAssignmentProvider.legacy(),
+            NPCEntityLocator::findLoadedNpc,
+            (server, npcUuid) -> server == null || NPCDataManager.getNPCNameByUUID(server, npcUuid) != null,
+            JobRegistry::get
+    );
     private static final int WORKPLACE_CHECK_INTERVAL_TICKS = 100;
     private static final double WORKPLACE_PATHFIND_DISTANCE_SQR = 36.0D;
     private static final double WORKPLACE_DIRECT_RECOVER_TELEPORT_DISTANCE_SQR = 256.0D;
@@ -36,6 +46,9 @@ public final class JobRuntimeService {
     private static final int MAX_ASSIGNMENTS_PER_TICK = 4;
 
     private final EmploymentAssignmentProvider assignmentProvider;
+    private final NpcLookup loadedNpcLookup;
+    private final NpcExistenceChecker npcExistenceChecker;
+    private final Function<JobType, Optional<JobDefinition>> jobResolver;
     private final JobRuntimeStateStore stateStore = new JobRuntimeStateStore();
     private final JobStateMachine stateMachine = new JobStateMachine();
     private final ConcurrentMap<UUID, CustomEntity> npcCache = new ConcurrentHashMap<>();
@@ -46,8 +59,24 @@ public final class JobRuntimeService {
     private volatile long cachedAssignmentsTick = Long.MIN_VALUE;
     private int assignmentTickCursor;
 
-    private JobRuntimeService(EmploymentAssignmentProvider assignmentProvider) {
+    JobRuntimeService(EmploymentAssignmentProvider assignmentProvider,
+                      NpcLookup loadedNpcLookup,
+                      NpcExistenceChecker npcExistenceChecker,
+                      Function<JobType, Optional<JobDefinition>> jobResolver) {
         this.assignmentProvider = assignmentProvider;
+        this.loadedNpcLookup = loadedNpcLookup;
+        this.npcExistenceChecker = npcExistenceChecker;
+        this.jobResolver = jobResolver;
+    }
+
+    static JobRuntimeService createWithDefaultNpcLookup(EmploymentAssignmentProvider assignmentProvider,
+                                                      Function<JobType, Optional<JobDefinition>> jobResolver) {
+        return new JobRuntimeService(
+                assignmentProvider,
+                NPCEntityLocator::findLoadedNpc,
+                (server, npcUuid) -> server == null || NPCDataManager.getNPCNameByUUID(server, npcUuid) != null,
+                jobResolver
+        );
     }
 
     public static JobRuntimeService get() {
@@ -75,22 +104,30 @@ public final class JobRuntimeService {
         if (level == null || level.getServer() == null) {
             return;
         }
-        MinecraftServer server = level.getServer();
-        List<EmploymentAssignment> assignments = loadAssignmentsCached(server, level.getGameTime());
-        tickAssignmentsBatch(server, level, assignments);
+        tickForRuntime(level.getServer(), level, level.getGameTime(), level.getDayTime());
+    }
 
-        // 周期性把状态机持久化到磁盘，避免崩溃丢失全部 JobRuntimeState（默认 5 分钟一次）。
-        long currentTick = level.getGameTime();
-        if (lastStateSaveTick == Long.MIN_VALUE) {
-            lastStateSaveTick = currentTick;
-        } else if (currentTick - lastStateSaveTick >= STATE_SAVE_INTERVAL_TICKS) {
-            stateStore.saveToLevel(level);
-            lastStateSaveTick = currentTick;
+    void tickForRuntime(@Nullable MinecraftServer server, @Nullable ServerLevel level, long gameTime, long dayTime) {
+        List<EmploymentAssignment> assignments = loadAssignmentsCached(server, gameTime);
+        tickAssignmentsBatch(server, level, assignments, dayTime);
+
+        if (level != null) {
+            // 周期性把状态机持久化到磁盘，避免崩溃丢失全部 JobRuntimeState（默认 5 分钟一次）。
+            if (lastStateSaveTick == Long.MIN_VALUE) {
+                lastStateSaveTick = gameTime;
+            } else if (gameTime - lastStateSaveTick >= STATE_SAVE_INTERVAL_TICKS) {
+                stateStore.saveToLevel(level);
+                lastStateSaveTick = gameTime;
+            }
         }
     }
 
     public JobRuntimeState getState(UUID npcUuid) {
         return stateStore.get(npcUuid);
+    }
+
+    void setStateForTesting(UUID npcUuid, JobRuntimeState state) {
+        stateStore.set(npcUuid, state);
     }
 
     /**
@@ -101,7 +138,7 @@ public final class JobRuntimeService {
         cachedAssignmentsTick = Long.MIN_VALUE;
     }
 
-    private List<EmploymentAssignment> loadAssignmentsCached(MinecraftServer server, long currentTick) {
+    private List<EmploymentAssignment> loadAssignmentsCached(@Nullable MinecraftServer server, long currentTick) {
         long lastTick = cachedAssignmentsTick;
         if (lastTick != Long.MIN_VALUE && currentTick - lastTick < ASSIGNMENT_CACHE_TTL_TICKS) {
             return cachedAssignments;
@@ -117,7 +154,10 @@ public final class JobRuntimeService {
         return cachedAssignments;
     }
 
-    private void tickAssignmentsBatch(MinecraftServer server, ServerLevel level, List<EmploymentAssignment> assignments) {
+    private void tickAssignmentsBatch(@Nullable MinecraftServer server,
+                                      @Nullable ServerLevel level,
+                                      List<EmploymentAssignment> assignments,
+                                      long dayTime) {
         if (assignments == null || assignments.isEmpty()) {
             assignmentTickCursor = 0;
             return;
@@ -130,28 +170,37 @@ public final class JobRuntimeService {
         for (int i = 0; i < workBudget; i++) {
             EmploymentAssignment assignment = assignments.get(assignmentTickCursor);
             assignmentTickCursor = (assignmentTickCursor + 1) % assignmentCount;
-            tickAssignment(server, level, assignment);
+            tickAssignment(server, level, assignment, dayTime);
         }
     }
 
-    private void tickAssignment(MinecraftServer server, ServerLevel level, EmploymentAssignment assignment) {
+    private void tickAssignment(@Nullable MinecraftServer server,
+                                @Nullable ServerLevel level,
+                                EmploymentAssignment assignment,
+                                long dayTime) {
         if (assignment == null || !assignment.isAssigned()) {
             return;
         }
-        Optional<JobDefinition> definition = JobRegistry.get(assignment.jobType());
+        Optional<JobDefinition> definition = jobResolver.apply(assignment.jobType());
         if (definition.isEmpty()) {
             stateStore.set(assignment.npcUuid(), JobRuntimeState.INVALID);
             return;
         }
 
+        JobRuntimeState currentState = stateStore.get(assignment.npcUuid());
         CustomEntity npc = findLoadedNpc(server, assignment.npcUuid());
-        if (npc == null && NPCDataManager.getNPCNameByUUID(server, assignment.npcUuid()) == null) {
-            stateStore.set(assignment.npcUuid(), JobRuntimeState.INVALID);
-            return;
+        if (npc == null) {
+            // 未加载 NPC 且已处于 PAUSED 时保持挂起，避免轮询触发阻塞式区块恢复或重复磁盘读取。
+            if (currentState == JobRuntimeState.PAUSED) {
+                return;
+            }
+            if (!npcExistenceChecker.exists(server, assignment.npcUuid())) {
+                stateStore.set(assignment.npcUuid(), JobRuntimeState.INVALID);
+                return;
+            }
         }
 
-        JobContext context = new JobContext(server, level, npc, assignment, definition.get(), level.getDayTime());
-        JobRuntimeState currentState = stateStore.get(assignment.npcUuid());
+        JobContext context = new JobContext(server, level, npc, assignment, definition.get(), dayTime);
         JobRuntimeState state = stateMachine.nextState(context, currentState);
         handleStateTransition(context, currentState, state);
         stateStore.set(assignment.npcUuid(), state);
@@ -191,7 +240,7 @@ public final class JobRuntimeService {
                 context.definition().restWorkflow().tickGoHome(context);
             }
         } catch (Exception e) {
-            Simukraft.LOGGER.error("[JobRuntimeService] 职业运行时执行失?job={}, npc={}", context.assignment().jobType(), context.assignment().npcUuid(), e);
+            LOGGER.error("[JobRuntimeService] 职业运行时执行失?job={}, npc={}", context.assignment().jobType(), context.assignment().npcUuid(), e);
             stateStore.set(context.assignment().npcUuid(), JobRuntimeState.BLOCKED);
         }
     }
@@ -277,31 +326,43 @@ public final class JobRuntimeService {
         }
     }
 
-    private CustomEntity findLoadedNpc(MinecraftServer server, UUID npcUuid) {
-        if (server == null || npcUuid == null) {
+    private CustomEntity findLoadedNpc(@Nullable MinecraftServer server, UUID npcUuid) {
+        if (npcUuid == null) {
             return null;
         }
-        
+
         CustomEntity cached = npcCache.get(npcUuid);
         if (cached != null && cached.isAlive() && !cached.isRemoved()) {
             return cached;
         }
 
-        CustomEntity restoredNpc = NPCEntityLocator.findNpc(server, npcUuid, true);
-        if (restoredNpc != null) {
-            npcCache.put(npcUuid, restoredNpc);
-            return restoredNpc;
+        // 周期轮询仅查找已加载实体，禁止在此路径强载或阻塞读取未加载区块。
+        CustomEntity loadedNpc = loadedNpcLookup.findLoadedNpc(server, npcUuid);
+        if (loadedNpc != null && loadedNpc.isAlive() && !loadedNpc.isRemoved()) {
+            npcCache.put(npcUuid, loadedNpc);
+            return loadedNpc;
         }
 
         npcCache.remove(npcUuid);
         return null;
     }
-    
+
     public void invalidateNpcCache(UUID npcUuid) {
         npcCache.remove(npcUuid);
     }
-    
+
     public void clearNpcCache() {
         npcCache.clear();
+    }
+
+    @FunctionalInterface
+    interface NpcLookup {
+        @Nullable
+        CustomEntity findLoadedNpc(@Nullable MinecraftServer server, UUID npcUuid);
+    }
+
+    @FunctionalInterface
+    interface NpcExistenceChecker {
+        boolean exists(@Nullable MinecraftServer server, UUID npcUuid);
     }
 }

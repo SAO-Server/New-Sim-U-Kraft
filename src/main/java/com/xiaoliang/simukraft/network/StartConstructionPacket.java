@@ -89,8 +89,8 @@ public class StartConstructionPacket {
                         return;
                     }
                     
-                    // 根据UUID查找NPC实体
-                    CustomEntity builder = com.xiaoliang.simukraft.world.BuildBoxHiredData.findNPCByUuid(server, builderUuid);
+                    // 根据UUID查找NPC实体（显式玩家发起建造时，按 forceLoadNpcChunks 配置决定是否允许尝试从工作区恢复）
+                    CustomEntity builder = com.xiaoliang.simukraft.utils.NPCEntityLocator.findNpc(server, builderUuid, buildBoxPos, true);
                     if (builder == null) {
                         Simukraft.LOGGER.error("[StartConstructionPacket] Builder entity not found, UUID: {}", builderUuid);
                         player.displayClientMessage(

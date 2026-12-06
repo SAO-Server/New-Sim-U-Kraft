@@ -17,6 +17,6 @@ public final class BaseBuildingHiredData {
      * 静态辅助方法，用于从服务器中查找NPC
      */
     public static CustomEntity findNPCByUuid(MinecraftServer server, UUID npcUuid) {
-        return NPCEntityLocator.findNpc(server, npcUuid, true);
+        return NPCEntityLocator.findLoadedNpc(server, npcUuid);
     }
 }
