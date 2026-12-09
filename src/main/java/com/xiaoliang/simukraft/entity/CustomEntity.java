@@ -2616,7 +2616,7 @@ public class CustomEntity extends PathfinderMob {
         if (itemId == null) {
             return null;
         }
-        TagKey<Item> forgeFoods = TagKey.create(Registries.ITEM, ResourceLocation.fromNamespaceAndPath("forge", "foods"));
+        TagKey<Item> forgeFoods = TagKey.create(Registries.ITEM, new ResourceLocation("forge", "foods"));
         if (stack.is(forgeFoods)) {
             return item.getFoodProperties();
         }

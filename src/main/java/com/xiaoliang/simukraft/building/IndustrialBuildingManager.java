@@ -28,7 +28,9 @@ public class IndustrialBuildingManager {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final Gson gson = new Gson();
     private static final Map<String, IndustrialBuildingConfig> buildingConfigs = new HashMap<>();
-    private static boolean initialized = false;
+    private static Map<String, IndustrialBuildingConfig> datapackConfigs = Map.of();
+    private static volatile Map<String, IndustrialBuildingConfig> effectiveConfigs = Map.of();
+    private static volatile boolean initialized = false;
     
     // 用户配置文件路径（游戏目录下）- 由 BuildingDataManager 复制文件到此目录
     private static final String USER_CONFIG_PATH = "simukraftbuilding/industry";
@@ -37,7 +39,7 @@ public class IndustrialBuildingManager {
      * 初始化并加载所有工业建筑配置
      * @param server 服务器实例，如果为null则只从JAR资源复制默认配置
      */
-    public static void init(MinecraftServer server) {
+    public static synchronized void init(MinecraftServer server) {
         if (initialized) {
             return;
         }
@@ -50,6 +52,7 @@ public class IndustrialBuildingManager {
         // 从用户目录加载配置
         loadConfigsFromUserDir();
         
+        refreshEffectiveConfigs();
         initialized = true;
         LOGGER.info("[IndustrialBuildingManager] 已加载 {} 个工业建筑配置", buildingConfigs.size());
     }
@@ -81,7 +84,7 @@ public class IndustrialBuildingManager {
                             loadJsonConfigFromDisk(config, jsonFile);
                         }
                         
-                        buildingConfigs.put(buildingId.toLowerCase(), config);
+                        buildingConfigs.put(buildingId.toLowerCase(Locale.ROOT), config);
                     }
                 }
             }
@@ -94,16 +97,31 @@ public class IndustrialBuildingManager {
     /**
      * 重新加载配置
      */
-    public static void reload(MinecraftServer server) {
+    public static synchronized void reload(MinecraftServer server) {
         initialized = false;
         init(server);
     }
     
+    static synchronized IndustrialBuildingConfig getBaseConfig(String id) {
+        return buildingConfigs.get(id);
+    }
+
+    static synchronized void setDatapackConfigs(Map<String, IndustrialBuildingConfig> configs) {
+        datapackConfigs = configs;
+        refreshEffectiveConfigs();
+    }
+
+    private static void refreshEffectiveConfigs() {
+        Map<String, IndustrialBuildingConfig> merged = new HashMap<>(buildingConfigs);
+        merged.putAll(datapackConfigs);
+        effectiveConfigs = Map.copyOf(merged);
+    }
+
     /**
      * 获取所有建筑配置
      */
     public static Collection<IndustrialBuildingConfig> getAllConfigs() {
-        return buildingConfigs.values();
+        return effectiveConfigs.values();
     }
     
     /**
@@ -113,7 +131,7 @@ public class IndustrialBuildingManager {
         if (buildingId == null || buildingId.isBlank()) {
             return null;
         }
-        return buildingConfigs.get(buildingId.toLowerCase());
+        return effectiveConfigs.get(buildingId.toLowerCase(Locale.ROOT));
     }
     
     /**
@@ -126,7 +144,7 @@ public class IndustrialBuildingManager {
         }
 
         String normalizedJobType = jobType.trim();
-        for (IndustrialBuildingConfig config : buildingConfigs.values()) {
+        for (IndustrialBuildingConfig config : effectiveConfigs.values()) {
             if (config == null) {
                 continue;
             }
@@ -216,7 +234,7 @@ public class IndustrialBuildingManager {
     /**
      * 解析JSON配置
      */
-    private static void parseJsonConfig(IndustrialBuildingConfig config, JsonObject json) {
+    static void parseJsonConfig(IndustrialBuildingConfig config, JsonObject json) {
         // 基础信息
         if (json.has("jobType")) {
             config.setJobType(json.get("jobType").getAsString());
@@ -362,7 +380,7 @@ public class IndustrialBuildingManager {
      * 检查是否存在指定建筑的配置
      */
     public static boolean hasConfig(String buildingId) {
-        return buildingConfigs.containsKey(buildingId.toLowerCase());
+        return effectiveConfigs.containsKey(buildingId.toLowerCase(Locale.ROOT));
     }
     
     /**

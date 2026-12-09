@@ -32,7 +32,7 @@ import java.util.function.Supplier;
 
 @OnlyIn(Dist.CLIENT)
 public class NPCInteractionScreen extends ModularUIGuiContainer {
-    private static final ResourceLocation BACKGROUND = ResourceLocation.fromNamespaceAndPath("simukraft", "textures/gui/npc_background.png");
+    private static final ResourceLocation BACKGROUND = new ResourceLocation("simukraft", "textures/gui/npc_background.png");
     private static final int BACKGROUND_WIDTH = 256;
     private static final int BACKGROUND_HEIGHT = 250;
     private static final long CITY_LOOKUP_DELAY_MS = 500L;

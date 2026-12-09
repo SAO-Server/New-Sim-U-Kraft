@@ -45,7 +45,7 @@ import java.util.UUID;
 @SuppressWarnings("null")
 public final class DebugWorldGenerator {
     public static final ResourceLocation DEBUG_DIMENSION_TYPE_ID =
-            ResourceLocation.fromNamespaceAndPath(Simukraft.MOD_ID, "debug_void");
+            new ResourceLocation(Simukraft.MOD_ID, "debug_void");
 
     private static final int BASE_Y = 64;
     private static final int WORLD_EDIT_FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;

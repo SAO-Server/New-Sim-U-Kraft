@@ -41,6 +41,7 @@ import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.ModContainer;
 import net.minecraftforge.fml.ModList;
+import net.minecraftforge.fml.ModLoadingContext;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.config.ModConfig;
 import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
@@ -67,10 +68,11 @@ public class Simukraft {
     
     private static ModContainer modContainer;
 
-    public Simukraft(FMLJavaModLoadingContext context) {
+    public Simukraft() {
         SimukraftLogConfigurator.install();
-        IEventBus modEventBus = context.getModEventBus();
-        modContainer = context.getContainer();
+        ModLoadingContext context = ModLoadingContext.get();
+        IEventBus modEventBus = FMLJavaModLoadingContext.get().getModEventBus();
+        modContainer = context.getActiveContainer();
         modEventBus.addListener(this::commonSetup);
         modEventBus.addListener(this::addCreative);
 
@@ -237,6 +239,9 @@ public class Simukraft {
             }
             com.xiaoliang.simukraft.client.CityNameCache.clear();
             com.xiaoliang.simukraft.client.NPCResidenceCache.clearCache();
+            if (Minecraft.getInstance().getSingleplayerServer() == null) {
+                com.xiaoliang.simukraft.building.BuildingDataPack.clear();
+            }
             ClientSimukraftData.resetAllClientState();
             ClientToastHUDOverlay.clearAllToasts();
             hasLoadedData = false;

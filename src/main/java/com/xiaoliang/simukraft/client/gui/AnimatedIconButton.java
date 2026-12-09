@@ -34,13 +34,13 @@ public class AnimatedIconButton extends Button {
     }
 
     // 纹理资源
-    private static final ResourceLocation SETTING_ICON = requireResourceLocation(ResourceLocation.fromNamespaceAndPath(
+    private static final ResourceLocation SETTING_ICON = requireResourceLocation(new ResourceLocation(
             "simukraft", "textures/gui/setting_icon.png"));
-    private static final ResourceLocation SIMUKRAFT_ICON = requireResourceLocation(ResourceLocation.fromNamespaceAndPath(
+    private static final ResourceLocation SIMUKRAFT_ICON = requireResourceLocation(new ResourceLocation(
             "simukraft", "textures/gui/icon.png"));
 
     // 模组自带的按钮纹理
-    private static final ResourceLocation WIDGETS_TEXTURE = requireResourceLocation(ResourceLocation.fromNamespaceAndPath(
+    private static final ResourceLocation WIDGETS_TEXTURE = requireResourceLocation(new ResourceLocation(
             "simukraft", "textures/gui/widgets.png"));
 
     // 动画相关

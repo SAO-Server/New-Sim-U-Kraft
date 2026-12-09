@@ -131,7 +131,7 @@ public class IndustrialHiredData {
     }
 
     public static CustomEntity findNPCByUuid(MinecraftServer server, UUID uuid) {
-        return NPCEntityLocator.findNpc(server, uuid, true);
+        return NPCEntityLocator.findLoadedNpc(server, uuid);
     }
 
     private static Path getWorldPath(MinecraftServer server) {

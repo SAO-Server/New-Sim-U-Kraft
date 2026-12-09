@@ -15,7 +15,7 @@ import java.util.UUID;
 @SuppressWarnings("null")
 public class OPACIntegration {
     private static final Logger LOGGER = LogUtils.getLogger();
-    private static final ResourceLocation OVERWORLD = ResourceLocation.fromNamespaceAndPath("minecraft", "overworld");
+    private static final ResourceLocation OVERWORLD = new ResourceLocation("minecraft", "overworld");
 
     private static OPACIntegration instance;
 

@@ -18,7 +18,7 @@ public class ModCreativeModeTabs {
 
     // 创造模式Tab栏背景纹理路径
     private static final ResourceLocation TAB_BACKGROUND =
-            nn(ResourceLocation.fromNamespaceAndPath(Simukraft.MOD_ID, "textures/gui/tab_gui.png"));
+            nn(new ResourceLocation(Simukraft.MOD_ID, "textures/gui/tab_gui.png"));
 
     //方块物品添加到simukraft_tab里
     public static final RegistryObject<CreativeModeTab> SIMUKRAFT_TAB = CREATIVE_MODE_TABS.register("simukraft_tab",

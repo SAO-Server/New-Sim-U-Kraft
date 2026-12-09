@@ -103,7 +103,7 @@ public abstract class MixinWorldCreationUiState {
         }
 
         return presetHolder.unwrapKey()
-                .map(key -> ResourceLocation.fromNamespaceAndPath(Simukraft.MOD_ID, "debug_void").equals(key.location()))
+                .map(key -> new ResourceLocation(Simukraft.MOD_ID, "debug_void").equals(key.location()))
                 .orElse(false);
     }
 }

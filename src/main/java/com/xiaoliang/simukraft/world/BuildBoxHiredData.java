@@ -55,6 +55,6 @@ public class BuildBoxHiredData {
      * 在所有维度中搜索指定UUID的NPC
      */
     public static CustomEntity findNPCByUuid(MinecraftServer server, UUID uuid) {
-        return NPCEntityLocator.findNpc(server, uuid, true);
+        return NPCEntityLocator.findLoadedNpc(server, uuid);
     }
 }

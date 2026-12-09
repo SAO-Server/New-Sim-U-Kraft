@@ -26,6 +26,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BedBlock;
+import net.minecraft.world.level.storage.LevelResource;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
@@ -1214,6 +1215,12 @@ public final class NPCFamilyManager {
             return null;
         }
         if (levelId == null || levelId.isBlank()) {
+            return server.overworld();
+        }
+        // 旧控制盒记录写的是存档目录名。带维度 ID 的记录仍按其实际维度解析。
+        var worldPath = server.getWorldPath(LevelResource.ROOT);
+        if (levelId.equals(worldPath.getFileName().toString())
+                || levelId.equals(worldPath.normalize().getFileName().toString())) {
             return server.overworld();
         }
         ResourceLocation location = ResourceLocation.tryParse(levelId);
