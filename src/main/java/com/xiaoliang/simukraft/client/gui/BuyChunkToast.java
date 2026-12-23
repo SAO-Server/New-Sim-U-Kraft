@@ -1,5 +1,6 @@
 package com.xiaoliang.simukraft.client.gui;
 
+import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
@@ -8,17 +9,20 @@ import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.util.Mth;
 import net.minecraft.world.level.ChunkPos;
 
 import javax.annotation.Nonnull;
 import java.util.Objects;
 
 public class BuyChunkToast extends AbstractWidget {
-    private final ChunkPos chunkPos;
-    private final double cost;
-    private final boolean success;
-    private final String errorMessage;
-    private int animationTime = 0;
+    private ChunkPos chunkPos;
+    private double cost;
+    private boolean success;
+    private String errorMessage;
+    private long startedAt; // 动画开始的真实时间（毫秒），与帧率无关
+    private boolean leaving = false;
+    private float opacity = 1.0F;
     private final int totalAnimationTime = 3000; // 总动画时间（毫秒）
     private boolean isVisible = true;
     private final int slideInTime = 300; // 滑入时间（毫秒）
@@ -45,17 +49,24 @@ public class BuyChunkToast extends AbstractWidget {
         // 初始位置设置为屏幕外
         this.setX(originalX);
         this.setY(originalY);
-        
-        // 购买成功时
-        if (success) {
-            // 播放进入音效
-            playUiSound(SoundEvents.UI_TOAST_IN);
-            // 播放音效
-            playUiSound(SoundEvents.UI_TOAST_IN);
-        } else {
-            // 播放进入音效
-            playUiSound(SoundEvents.UI_TOAST_IN);
-        }
+        this.startedAt = Util.getMillis();
+        playUiSound(SoundEvents.UI_TOAST_IN);
+    }
+
+    /**
+     * 用新的购买结果替换当前内容。已停留的弹窗保持原位并重新计时；正在滑出的弹窗从当前位置滑回。
+     */
+    public void show(ChunkPos chunkPos, double cost, boolean success, String errorMessage) {
+        this.chunkPos = chunkPos;
+        this.cost = cost;
+        this.success = success;
+        this.errorMessage = errorMessage;
+        // 由当前位置反推滑入进度，避免弹窗跳回屏幕外。
+        float shown = Mth.clamp((float) (originalX - this.getX()) / (originalX - targetX), 0.0F, 1.0F);
+        this.startedAt = Util.getMillis() - (long) (slideInTime * inverseEaseOut(shown));
+        this.leaving = false;
+        this.isVisible = true;
+        playUiSound(SoundEvents.UI_TOAST_IN);
     }
 
     @Override
@@ -67,8 +78,12 @@ public class BuyChunkToast extends AbstractWidget {
             return;
         }
 
-        // 保持完全不透明，不再使用淡入淡出效果
-        int bgAlpha = 128; // 半透明背景
+        int textAlpha = Math.round(255 * opacity);
+        // 字体渲染会把接近 0 的透明度当作不透明，因此提前停止绘制。
+        if (textAlpha < 8) {
+            return;
+        }
+        int bgAlpha = Math.round(128 * opacity); // 半透明背景
         int backgroundColor = (bgAlpha << 24) | 0x333333; // ARGB格式
         
         // 绘制背景
@@ -84,7 +99,6 @@ public class BuyChunkToast extends AbstractWidget {
         // 绘制标题
         Component title;
         int titleColor;
-        int textAlpha = 255; // 完全不透明文字
         
         if (success) {
             // 购买成功
@@ -127,36 +141,43 @@ public class BuyChunkToast extends AbstractWidget {
      * 更新动画
      */
     public void update() {
-        animationTime++;
-        
-        // 计算当前时间（毫秒）
-        int currentTime = animationTime * 16; // 假设每帧16毫秒
-        
-        // 1. 滑入阶段
+        long currentTime = Util.getMillis() - startedAt;
+
+        // 1. 滑入阶段：先快后慢
         if (currentTime < slideInTime) {
-            // 从屏幕外滑入到目标位置
-            float progress = (float) currentTime / slideInTime;
-            int x = (int) (originalX + (targetX - originalX) * progress);
-            this.setX(x);
+            float progress = easeOut((float) currentTime / slideInTime);
+            this.setX(Math.round(Mth.lerp(progress, originalX, targetX)));
+            this.opacity = progress;
         }
         // 2. 显示阶段
         else if (currentTime < slideInTime + displayTime) {
-            // 停留在目标位置
             this.setX(targetX);
+            this.opacity = 1.0F;
         }
-        // 3. 滑出阶段
+        // 3. 滑出阶段：先慢后快，同时淡出
         else if (currentTime < totalAnimationTime) {
-            // 从目标位置滑出到屏幕外
+            if (!leaving) {
+                leaving = true;
+                playUiSound(SoundEvents.UI_TOAST_OUT);
+            }
             float progress = (float) (currentTime - slideInTime - displayTime) / slideOutTime;
-            int x = (int) (targetX + (originalX - targetX) * progress);
-            this.setX(x);
+            progress = progress * progress * progress;
+            this.setX(Math.round(Mth.lerp(progress, targetX, originalX)));
+            this.opacity = 1.0F - progress;
         }
         // 4. 动画结束
         else {
             isVisible = false;
-            // 播放退出音效
-            playUiSound(SoundEvents.UI_TOAST_OUT);
         }
+    }
+
+    private static float easeOut(float progress) {
+        float left = 1.0F - progress;
+        return 1.0F - left * left * left;
+    }
+
+    private static float inverseEaseOut(float value) {
+        return 1.0F - (float) Math.cbrt(1.0F - value);
     }
 
     /**
@@ -164,15 +185,6 @@ public class BuyChunkToast extends AbstractWidget {
      */
     public boolean isVisible() {
         return isVisible;
-    }
-    
-    /**
-     * 重置动画时间，延长显示时间
-     */
-    public void resetAnimation() {
-        animationTime = 0;
-        // 确保弹窗可见
-        isVisible = true;
     }
 
     private static void playUiSound(SoundEvent soundEvent) {

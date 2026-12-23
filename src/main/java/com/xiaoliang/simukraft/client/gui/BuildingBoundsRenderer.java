@@ -14,6 +14,7 @@ import com.xiaoliang.simukraft.client.preview.SchematicBlockData;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -24,6 +25,8 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import org.joml.Matrix4f;
 
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -53,6 +56,14 @@ public class BuildingBoundsRenderer {
     private static final int CITY_BORDER_MIN_HEIGHT = -64;
     private static final int CITY_BORDER_MAX_HEIGHT = 320;
     private static final double CITY_BORDER_RENDER_DISTANCE = 192.0;
+    private static final double CITY_BORDER_FADE_START = 128.0;
+    // 城市边界墙以视线高度为中心，向上下逐渐淡出（相对相机的高度，透明度系数）
+    private static final double[][] CITY_BORDER_BANDS = {
+            {-48.0, 0.0}, {-12.0, 0.8}, {0.0, 1.0}, {12.0, 0.8}, {48.0, 0.0}
+    };
+    // 覆盖面和线框略微外扩，避免与方块表面深度相同而闪烁
+    private static final double OVERLAY_INFLATE = 0.004;
+    private static final float OUTLINE_WIDTH = 2.5f;
 
     // 预览侵入检测开关（仅放置者可见）
     private static UUID previewPlayerId = null;
@@ -137,6 +148,7 @@ public class BuildingBoundsRenderer {
         RenderSystem.disableCull();
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
+        RenderSystem.depthMask(false);
         RenderSystem.setShader(GameRenderer::getPositionColorShader);
         RenderSystem.setShaderColor(1.0f, 1.0f, 1.0f, 1.0f);
 
@@ -164,6 +176,7 @@ public class BuildingBoundsRenderer {
         }
 
         tesselator.end();
+        RenderSystem.depthMask(true);
         RenderSystem.enableCull();
         RenderSystem.disableBlend();
     }
@@ -189,40 +202,61 @@ public class BuildingBoundsRenderer {
             return;
         }
 
-        double minY = CITY_BORDER_MIN_HEIGHT - cameraPos.y;
-        double maxY = CITY_BORDER_MAX_HEIGHT - cameraPos.y;
         double minX = chunkX * 16.0 - cameraPos.x;
         double maxX = minX + 16.0;
         double minZ = chunkZ * 16.0 - cameraPos.z;
         double maxZ = minZ + 16.0;
 
         if (offsetZ < 0) {
-            drawQuad(buffer, matrix, minX, minY, minZ, maxX, minY, minZ, maxX, maxY, minZ, minX, maxY, minZ, red, green, blue, alpha);
+            drawBoundaryFace(buffer, matrix, minX, minZ, maxX, minZ, red, green, blue, alpha, cameraPos.y);
         } else if (offsetZ > 0) {
-            drawQuad(buffer, matrix, maxX, minY, maxZ, minX, minY, maxZ, minX, maxY, maxZ, maxX, maxY, maxZ, red, green, blue, alpha);
+            drawBoundaryFace(buffer, matrix, maxX, maxZ, minX, maxZ, red, green, blue, alpha, cameraPos.y);
         } else if (offsetX < 0) {
-            drawQuad(buffer, matrix, minX, minY, maxZ, minX, minY, minZ, minX, maxY, minZ, minX, maxY, maxZ, red, green, blue, alpha);
+            drawBoundaryFace(buffer, matrix, minX, maxZ, minX, minZ, red, green, blue, alpha, cameraPos.y);
         } else if (offsetX > 0) {
-            drawQuad(buffer, matrix, maxX, minY, minZ, maxX, minY, maxZ, maxX, maxY, maxZ, maxX, maxY, minZ, red, green, blue, alpha);
+            drawBoundaryFace(buffer, matrix, maxX, minZ, maxX, maxZ, red, green, blue, alpha, cameraPos.y);
         }
+    }
+
+    /**
+     * 绘制一段边界墙：按高度分带渐变，并随水平距离淡出，避免整面硬边和远处突然消失。
+     * 坐标均相对相机。
+     */
+    private static void drawBoundaryFace(BufferBuilder buffer, Matrix4f matrix,
+                                         double x1, double z1, double x2, double z2,
+                                         float red, float green, float blue, float alpha, double cameraY) {
+        float near = alpha * boundaryDistanceFade(x1, z1);
+        float far = alpha * boundaryDistanceFade(x2, z2);
+        if (near <= 0.0f && far <= 0.0f) {
+            return;
+        }
+        double worldBottom = CITY_BORDER_MIN_HEIGHT - cameraY;
+        double worldTop = CITY_BORDER_MAX_HEIGHT - cameraY;
+        for (int band = 1; band < CITY_BORDER_BANDS.length; band++) {
+            double bottom = Math.max(CITY_BORDER_BANDS[band - 1][0], worldBottom);
+            double top = Math.min(CITY_BORDER_BANDS[band][0], worldTop);
+            if (bottom >= top) {
+                continue;
+            }
+            float low = (float) CITY_BORDER_BANDS[band - 1][1];
+            float high = (float) CITY_BORDER_BANDS[band][1];
+            buffer.vertex(matrix, (float) x1, (float) bottom, (float) z1).color(red, green, blue, near * low).endVertex();
+            buffer.vertex(matrix, (float) x2, (float) bottom, (float) z2).color(red, green, blue, far * low).endVertex();
+            buffer.vertex(matrix, (float) x2, (float) top, (float) z2).color(red, green, blue, far * high).endVertex();
+            buffer.vertex(matrix, (float) x1, (float) top, (float) z1).color(red, green, blue, near * high).endVertex();
+        }
+    }
+
+    private static float boundaryDistanceFade(double x, double z) {
+        double distance = Math.sqrt(x * x + z * z);
+        double left = (CITY_BORDER_RENDER_DISTANCE - distance) / (CITY_BORDER_RENDER_DISTANCE - CITY_BORDER_FADE_START);
+        return (float) Math.max(0.0, Math.min(1.0, left));
     }
 
     private static long makeBoundaryEdgeKey(int chunkX, int chunkZ, int offsetX, int offsetZ) {
         int edgeX = offsetX < 0 ? chunkX * 2 : offsetX > 0 ? chunkX * 2 + 2 : chunkX * 2 + 1;
         int edgeZ = offsetZ < 0 ? chunkZ * 2 : offsetZ > 0 ? chunkZ * 2 + 2 : chunkZ * 2 + 1;
         return (((long) edgeX) << 32) ^ (edgeZ & 0xFFFFFFFFL);
-    }
-
-    private static void drawQuad(BufferBuilder buffer, Matrix4f matrix,
-                                 double x1, double y1, double z1,
-                                 double x2, double y2, double z2,
-                                 double x3, double y3, double z3,
-                                 double x4, double y4, double z4,
-                                 float red, float green, float blue, float alpha) {
-        buffer.vertex(matrix, (float)x1, (float)y1, (float)z1).color(red, green, blue, alpha).endVertex();
-        buffer.vertex(matrix, (float)x2, (float)y2, (float)z2).color(red, green, blue, alpha).endVertex();
-        buffer.vertex(matrix, (float)x3, (float)y3, (float)z3).color(red, green, blue, alpha).endVertex();
-        buffer.vertex(matrix, (float)x4, (float)y4, (float)z4).color(red, green, blue, alpha).endVertex();
     }
 
     /**
@@ -264,43 +298,41 @@ public class BuildingBoundsRenderer {
         if (allBuildings.isEmpty()) return;
 
         String currentWorldId = mc.level.dimension().location().toString();
+        List<PlacedBuildingManager.PlacedBuildingData> candidates = new ArrayList<>();
+        for (PlacedBuildingManager.PlacedBuildingData building : allBuildings) {
+            // 只检测同一世界的建筑
+            if (building.worldId.equals(currentWorldId)) candidates.add(building);
+        }
+        if (candidates.isEmpty()) return;
 
         // 记录被侵入的建筑，用于后续渲染界限框（menglannnn: 避免重复渲染同一建筑的界限）
-        java.util.Set<PlacedBuildingManager.PlacedBuildingData> intrudedBuildings = new java.util.HashSet<>();
+        Set<PlacedBuildingManager.PlacedBuildingData> intrudedBuildings = new HashSet<>();
+        Map<BlockPos, Integer> intrusions = new HashMap<>();
 
         for (SchematicBlockData previewBlock : previewBlocks) {
             BlockPos pos = previewBlock.pos();
-            BlockState previewState = previewBlock.blockState();
-
-            for (PlacedBuildingManager.PlacedBuildingData building : allBuildings) {
-                // 只检测同一世界的建筑
-                if (!building.worldId.equals(currentWorldId)) continue;
-
+            for (PlacedBuildingManager.PlacedBuildingData building : candidates) {
                 // 检查预览方块是否在该建筑界限内
-                if (isPosInBuildingBounds(pos, building)) {
-                    BlockState worldState = mc.level.getBlockState(pos);
-                    int color;
+                if (!isPosInBuildingBounds(pos, building)) continue;
 
-                    if (worldState.isAir()) {
-                        // 侵入部分是空气 -> 半透明黄色
-                        color = COLOR_INTRUSION_AIR;
-                    } else if (worldState.getBlock() == previewState.getBlock()) {
-                        // 侵入部分是同种类方块 -> 半透明橙色
-                        color = COLOR_INTRUSION_SAME;
-                    } else {
-                        // 侵入部分是其他方块 -> 半透明红色
-                        color = COLOR_INTRUSION_BLOCK;
-                    }
-
-                    // 渲染该位置的半透明方块面
-                    renderIntrusiveBlock(poseStack, cameraPos, pos, color);
-
-                    // 记录被侵入的建筑
-                    intrudedBuildings.add(building);
-                    break; // 找到一个侵入即可，不需要检查其他建筑
+                BlockState worldState = mc.level.getBlockState(pos);
+                int color;
+                if (worldState.isAir()) {
+                    // 侵入部分是空气 -> 半透明黄色
+                    color = COLOR_INTRUSION_AIR;
+                } else if (worldState.getBlock() == previewBlock.blockState().getBlock()) {
+                    // 侵入部分是同种类方块 -> 半透明橙色
+                    color = COLOR_INTRUSION_SAME;
+                } else {
+                    // 侵入部分是其他方块 -> 半透明红色
+                    color = COLOR_INTRUSION_BLOCK;
                 }
+                intrusions.put(pos.immutable(), color);
+                intrudedBuildings.add(building);
+                break; // 找到一个侵入即可，不需要检查其他建筑
             }
         }
+        renderIntrusions(poseStack, cameraPos, intrusions);
 
         // 渲染所有被侵入建筑的白色界限框（menglannnn: 让玩家清楚看到被侵入的建筑范围）
         for (PlacedBuildingManager.PlacedBuildingData building : intrudedBuildings) {
@@ -339,75 +371,53 @@ public class BuildingBoundsRenderer {
 
     /**
      * 渲染侵入方块的高亮面（menglannnn: 半透明彩色面覆盖在方块上）
+     * 所有方块合并为一次绘制；同色相邻方块之间的内部面不绘制，避免颜色叠深。
      */
-    private static void renderIntrusiveBlock(PoseStack poseStack, Vec3 cameraPos, BlockPos pos, int color) {
+    private static void renderIntrusions(PoseStack poseStack, Vec3 cameraPos, Map<BlockPos, Integer> intrusions) {
+        if (intrusions.isEmpty()) return;
+
         RenderSystem.enableDepthTest();
         RenderSystem.disableCull();
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
-
+        RenderSystem.depthMask(false);
         RenderSystem.setShader(GameRenderer::getPositionColorShader);
         RenderSystem.setShaderColor(1.0f, 1.0f, 1.0f, 1.0f);
 
         Tesselator tesselator = Tesselator.getInstance();
         BufferBuilder buffer = tesselator.getBuilder();
         buffer.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
-
-        float red = ((color >> 16) & 0xFF) / 255.0f;
-        float green = ((color >> 8) & 0xFF) / 255.0f;
-        float blue = (color & 0xFF) / 255.0f;
-        float alpha = ((color >> 24) & 0xFF) / 255.0f;
-
-        double minX = pos.getX() - cameraPos.x;
-        double minY = pos.getY() - cameraPos.y;
-        double minZ = pos.getZ() - cameraPos.z;
-        double maxX = minX + 1.0;
-        double maxY = minY + 1.0;
-        double maxZ = minZ + 1.0;
-
         Matrix4f matrix = poseStack.last().pose();
-
-        // 六个面
-        // 底面 (Y-)
-        buffer.vertex(matrix, (float)minX, (float)minY, (float)minZ).color(red, green, blue, alpha).endVertex();
-        buffer.vertex(matrix, (float)maxX, (float)minY, (float)minZ).color(red, green, blue, alpha).endVertex();
-        buffer.vertex(matrix, (float)maxX, (float)minY, (float)maxZ).color(red, green, blue, alpha).endVertex();
-        buffer.vertex(matrix, (float)minX, (float)minY, (float)maxZ).color(red, green, blue, alpha).endVertex();
-
-        // 顶面 (Y+)
-        buffer.vertex(matrix, (float)minX, (float)maxY, (float)minZ).color(red, green, blue, alpha).endVertex();
-        buffer.vertex(matrix, (float)minX, (float)maxY, (float)maxZ).color(red, green, blue, alpha).endVertex();
-        buffer.vertex(matrix, (float)maxX, (float)maxY, (float)maxZ).color(red, green, blue, alpha).endVertex();
-        buffer.vertex(matrix, (float)maxX, (float)maxY, (float)minZ).color(red, green, blue, alpha).endVertex();
-
-        // 前面 (Z-)
-        buffer.vertex(matrix, (float)minX, (float)minY, (float)minZ).color(red, green, blue, alpha).endVertex();
-        buffer.vertex(matrix, (float)minX, (float)maxY, (float)minZ).color(red, green, blue, alpha).endVertex();
-        buffer.vertex(matrix, (float)maxX, (float)maxY, (float)minZ).color(red, green, blue, alpha).endVertex();
-        buffer.vertex(matrix, (float)maxX, (float)minY, (float)minZ).color(red, green, blue, alpha).endVertex();
-
-        // 后面 (Z+)
-        buffer.vertex(matrix, (float)minX, (float)minY, (float)maxZ).color(red, green, blue, alpha).endVertex();
-        buffer.vertex(matrix, (float)maxX, (float)minY, (float)maxZ).color(red, green, blue, alpha).endVertex();
-        buffer.vertex(matrix, (float)maxX, (float)maxY, (float)maxZ).color(red, green, blue, alpha).endVertex();
-        buffer.vertex(matrix, (float)minX, (float)maxY, (float)maxZ).color(red, green, blue, alpha).endVertex();
-
-        // 左面 (X-)
-        buffer.vertex(matrix, (float)minX, (float)minY, (float)minZ).color(red, green, blue, alpha).endVertex();
-        buffer.vertex(matrix, (float)minX, (float)minY, (float)maxZ).color(red, green, blue, alpha).endVertex();
-        buffer.vertex(matrix, (float)minX, (float)maxY, (float)maxZ).color(red, green, blue, alpha).endVertex();
-        buffer.vertex(matrix, (float)minX, (float)maxY, (float)minZ).color(red, green, blue, alpha).endVertex();
-
-        // 右面 (X+)
-        buffer.vertex(matrix, (float)maxX, (float)minY, (float)minZ).color(red, green, blue, alpha).endVertex();
-        buffer.vertex(matrix, (float)maxX, (float)maxY, (float)minZ).color(red, green, blue, alpha).endVertex();
-        buffer.vertex(matrix, (float)maxX, (float)maxY, (float)maxZ).color(red, green, blue, alpha).endVertex();
-        buffer.vertex(matrix, (float)maxX, (float)minY, (float)maxZ).color(red, green, blue, alpha).endVertex();
-
+        for (Map.Entry<BlockPos, Integer> entry : intrusions.entrySet()) {
+            for (Direction side : Direction.values()) {
+                if (!entry.getValue().equals(intrusions.get(entry.getKey().relative(side)))) {
+                    addFace(buffer, matrix, cameraPos, entry.getKey(), side, entry.getValue());
+                }
+            }
+        }
         tesselator.end();
 
+        RenderSystem.depthMask(true);
         RenderSystem.enableCull();
         RenderSystem.disableBlend();
+    }
+
+    private static void addFace(BufferBuilder buffer, Matrix4f matrix, Vec3 cameraPos, BlockPos pos, Direction side, int color) {
+        // 只沿法线方向外扩；若同时放大面的边长，相邻面会重叠出深色线。
+        double shift = OVERLAY_INFLATE;
+        double x = pos.getX() - cameraPos.x + side.getStepX() * shift;
+        double y = pos.getY() - cameraPos.y + side.getStepY() * shift;
+        double z = pos.getZ() - cameraPos.z + side.getStepZ() * shift;
+        double plane = side.getAxisDirection() == Direction.AxisDirection.POSITIVE ? 1.0 : 0.0;
+        for (int corner = 0; corner < 4; corner++) {
+            double u = corner == 1 || corner == 2 ? 1.0 : 0.0;
+            double v = corner >= 2 ? 1.0 : 0.0;
+            double dx = side.getAxis() == Direction.Axis.X ? plane : u;
+            double dy = side.getAxis() == Direction.Axis.Y ? plane : side.getAxis() == Direction.Axis.X ? u : v;
+            double dz = side.getAxis() == Direction.Axis.Z ? plane : v;
+            buffer.vertex(matrix, (float) (x + dx), (float) (y + dy), (float) (z + dz))
+                    .color((color >> 16) & 0xFF, (color >> 8) & 0xFF, color & 0xFF, (color >> 24) & 0xFF).endVertex();
+        }
     }
 
     /**
@@ -420,13 +430,14 @@ public class BuildingBoundsRenderer {
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
 
-        // 使用位置颜色着色器
-        RenderSystem.setShader(GameRenderer::getPositionColorShader);
+        // 使用线条着色器，线宽才会在所有显卡上生效
+        RenderSystem.setShader(GameRenderer::getRendertypeLinesShader);
+        RenderSystem.lineWidth(OUTLINE_WIDTH);
         RenderSystem.setShaderColor(1.0f, 1.0f, 1.0f, 1.0f);
 
         Tesselator tesselator = Tesselator.getInstance();
         BufferBuilder buffer = tesselator.getBuilder();
-        buffer.begin(VertexFormat.Mode.DEBUG_LINES, DefaultVertexFormat.POSITION_COLOR);
+        buffer.begin(VertexFormat.Mode.LINES, DefaultVertexFormat.POSITION_COLOR_NORMAL);
 
         // 提取颜色分量
         float red = ((color >> 16) & 0xFF) / 255.0f;
@@ -435,6 +446,7 @@ public class BuildingBoundsRenderer {
         float alpha = ((color >> 24) & 0xFF) / 255.0f;
 
         // 相对于相机的偏移
+        box = box.inflate(OVERLAY_INFLATE);
         double minX = box.minX - cameraPos.x;
         double minY = box.minY - cameraPos.y;
         double minZ = box.minZ - cameraPos.z;
@@ -442,7 +454,7 @@ public class BuildingBoundsRenderer {
         double maxY = box.maxY - cameraPos.y;
         double maxZ = box.maxZ - cameraPos.z;
 
-        Matrix4f matrix = poseStack.last().pose();
+        PoseStack.Pose matrix = poseStack.last();
 
         // 绘制12条边
         // 底面4条边
@@ -466,6 +478,7 @@ public class BuildingBoundsRenderer {
         tesselator.end();
 
         // 恢复渲染状态
+        RenderSystem.lineWidth(1.0f);
         RenderSystem.enableCull();
         RenderSystem.disableBlend();
     }
@@ -473,11 +486,17 @@ public class BuildingBoundsRenderer {
     /**
      * 绘制线段
      */
-    private static void drawLine(BufferBuilder buffer, Matrix4f matrix,
+    private static void drawLine(BufferBuilder buffer, PoseStack.Pose pose,
                                   double x1, double y1, double z1,
                                   double x2, double y2, double z2,
                                   float r, float g, float b, float a) {
-        buffer.vertex(matrix, (float)x1, (float)y1, (float)z1).color(r, g, b, a).endVertex();
-        buffer.vertex(matrix, (float)x2, (float)y2, (float)z2).color(r, g, b, a).endVertex();
+        float dx = (float) (x2 - x1);
+        float dy = (float) (y2 - y1);
+        float dz = (float) (z2 - z1);
+        float length = Math.max(1.0E-4f, (float) Math.sqrt(dx * dx + dy * dy + dz * dz));
+        buffer.vertex(pose.pose(), (float) x1, (float) y1, (float) z1).color(r, g, b, a)
+                .normal(pose.normal(), dx / length, dy / length, dz / length).endVertex();
+        buffer.vertex(pose.pose(), (float) x2, (float) y2, (float) z2).color(r, g, b, a)
+                .normal(pose.normal(), dx / length, dy / length, dz / length).endVertex();
     }
 }
