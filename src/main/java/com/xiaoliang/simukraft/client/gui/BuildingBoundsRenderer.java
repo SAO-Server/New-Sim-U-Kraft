@@ -52,6 +52,9 @@ public class BuildingBoundsRenderer {
     private static final int COLOR_INTRUSION_AIR = 0x60FFFF00;   // 半透明黄色（侵入空气）
     private static final int COLOR_INTRUSION_BLOCK = 0x60FF0000; // 半透明红色（侵入方块）
     private static final int COLOR_INTRUSION_SAME = 0x60FF8000;  // 半透明橙色（同种类方块）
+    // 斜纹：不靠颜色也能分辨。方块冲突为交叉斜纹，同种方块为单向斜纹，侵入空气不加纹理
+    private static final int COLOR_HATCH_BLOCK = 0xD0B00010;
+    private static final int COLOR_HATCH_SAME = 0xC0A84A00;
     private static final int COLOR_CITY_BORDER = 0x553C66FF;
     private static final int CITY_BORDER_MIN_HEIGHT = -64;
     private static final int CITY_BORDER_MAX_HEIGHT = 320;
@@ -64,6 +67,7 @@ public class BuildingBoundsRenderer {
     // 覆盖面和线框略微外扩，避免与方块表面深度相同而闪烁
     private static final double OVERLAY_INFLATE = 0.004;
     private static final float OUTLINE_WIDTH = 2.5f;
+    private static final double[][][] HATCH_STRIPES = hatchStripes(2, 0.13);
 
     // 预览侵入检测开关（仅放置者可见）
     private static UUID previewPlayerId = null;
@@ -395,6 +399,20 @@ public class BuildingBoundsRenderer {
                 }
             }
         }
+        // 斜纹排在所有底色之后，混合顺序才固定。
+        for (Map.Entry<BlockPos, Integer> entry : intrusions.entrySet()) {
+            int fill = entry.getValue();
+            if (fill == COLOR_INTRUSION_AIR) continue;
+            for (Direction side : Direction.values()) {
+                if (entry.getValue().equals(intrusions.get(entry.getKey().relative(side)))) continue;
+                if (fill == COLOR_INTRUSION_BLOCK) {
+                    addHatching(buffer, matrix, cameraPos, entry.getKey(), side, false, COLOR_HATCH_BLOCK);
+                    addHatching(buffer, matrix, cameraPos, entry.getKey(), side, true, COLOR_HATCH_BLOCK);
+                } else {
+                    addHatching(buffer, matrix, cameraPos, entry.getKey(), side, false, COLOR_HATCH_SAME);
+                }
+            }
+        }
         tesselator.end();
 
         RenderSystem.depthMask(true);
@@ -403,15 +421,43 @@ public class BuildingBoundsRenderer {
     }
 
     private static void addFace(BufferBuilder buffer, Matrix4f matrix, Vec3 cameraPos, BlockPos pos, Direction side, int color) {
-        // 只沿法线方向外扩；若同时放大面的边长，相邻面会重叠出深色线。
-        double shift = OVERLAY_INFLATE;
+        addQuad(buffer, matrix, cameraPos, pos, side, OVERLAY_INFLATE, color, new double[][] {{0.0, 0.0}, {1.0, 0.0}, {1.0, 1.0}, {0.0, 1.0}});
+    }
+
+    /** 在一个面上绘制斜纹；间距能整除一格，相邻方块的斜纹首尾相接。 */
+    private static void addHatching(BufferBuilder buffer, Matrix4f matrix, Vec3 cameraPos, BlockPos pos, Direction side, boolean mirrored, int color) {
+        for (double[][] stripe : HATCH_STRIPES) {
+            double[][] corners = new double[4][];
+            for (int corner = 0; corner < 4; corner++) {
+                corners[corner] = new double[] {mirrored ? 1.0 - stripe[corner][0] : stripe[corner][0], stripe[corner][1]};
+            }
+            addQuad(buffer, matrix, cameraPos, pos, side, OVERLAY_INFLATE * 2.0, color, corners);
+        }
+    }
+
+    /** 单位正方形内的斜纹（u + v 在每条带内），四个角依次相连。 */
+    static double[][][] hatchStripes(int perBlock, double width) {
+        double[][][] stripes = new double[perBlock * 2][][];
+        for (int i = 0; i < stripes.length; i++) {
+            double from = (double) i / perBlock;
+            double to = from + width;
+            // 前一半从左边缘连到下边缘，后一半从上边缘连到右边缘。
+            stripes[i] = i < perBlock
+                    ? new double[][] {{from, 0.0}, {to, 0.0}, {0.0, to}, {0.0, from}}
+                    : new double[][] {{1.0, from - 1.0}, {1.0, to - 1.0}, {to - 1.0, 1.0}, {from - 1.0, 1.0}};
+        }
+        return stripes;
+    }
+
+    /** 把面内坐标 (u, v) 放到方块的指定面上。只沿法线方向外扩；若同时放大面的边长，相邻面会重叠出深色线。 */
+    private static void addQuad(BufferBuilder buffer, Matrix4f matrix, Vec3 cameraPos, BlockPos pos, Direction side, double shift, int color, double[][] corners) {
         double x = pos.getX() - cameraPos.x + side.getStepX() * shift;
         double y = pos.getY() - cameraPos.y + side.getStepY() * shift;
         double z = pos.getZ() - cameraPos.z + side.getStepZ() * shift;
         double plane = side.getAxisDirection() == Direction.AxisDirection.POSITIVE ? 1.0 : 0.0;
-        for (int corner = 0; corner < 4; corner++) {
-            double u = corner == 1 || corner == 2 ? 1.0 : 0.0;
-            double v = corner >= 2 ? 1.0 : 0.0;
+        for (double[] corner : corners) {
+            double u = corner[0];
+            double v = corner[1];
             double dx = side.getAxis() == Direction.Axis.X ? plane : u;
             double dy = side.getAxis() == Direction.Axis.Y ? plane : side.getAxis() == Direction.Axis.X ? u : v;
             double dz = side.getAxis() == Direction.Axis.Z ? plane : v;
