@@ -2,7 +2,6 @@ package com.xiaoliang.simukraft.utils;
 
 import com.xiaoliang.simukraft.entity.CustomEntity;
 import com.xiaoliang.simukraft.init.ModParticles;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -14,10 +13,12 @@ import java.util.WeakHashMap;
 
 /**
  * NPC 传送的统一表现：出发前逐渐聚拢，离开时向内收拢，到达时向外散开，随后余光很快消失。
- * 离开和到达各有一道光柱（自定义粒子）加少量碎屑，其余每次调用只发送一个粒子包。sendParticles 的 count 大于 0 时，三个偏移量表示散布范围而不是速度。
+ * 离开和到达各有一道光柱（自定义粒子，光环和光点都由它自己画），每次调用只发送一个粒子包。sendParticles 的 count 大于 0 时，三个偏移量表示散布范围而不是速度。
  * 离开和到达各有一声很轻的定位音效；同一处短时间内只播放一次，避免整城上下班时叠成一片。
  */
 public final class NPCTeleportEffects {
+    /** 客户端按这几个数决定画什么，须与 TeleportColumnParticle 里的一致。 */
+    static final int DEPART = 0, ARRIVE = 1, GATHER = 2, LINGER = 3;
     /** 到达后余光的持续时间（tick）。 */
     public static final int AFTERGLOW_TICKS = 30;
     private static final int AFTERGLOW_INTERVAL = 3;
@@ -39,11 +40,13 @@ public final class NPCTeleportEffects {
 
     /** 传送倒计时期间每 tick 调用；越接近出发粒子越多，让消失有预兆。 */
     public static void gather(CustomEntity npc, int ticksLeft, int totalTicks) {
-        int count = gatherCount(ticksLeft, totalTicks);
+        gather(npc, npc.position(), gatherCount(ticksLeft, totalTicks));
+    }
+
+    /** 在 at 处聚拢 count 个光点；NPC 还没到时，用来预告它会出现在哪里。 */
+    public static void gather(CustomEntity npc, Vec3 at, int count) {
         if (count > 0 && npc.level() instanceof ServerLevel level) {
-            Vec3 at = npc.position();
-            level.sendParticles(Objects.requireNonNull(ParticleTypes.PORTAL),
-                    at.x, at.y + npc.getBbHeight() * 0.5D, at.z, count, 0.25D, 0.5D, 0.25D, 0.5D);
+            light(level, npc, at, GATHER, count);
         }
     }
 
@@ -51,10 +54,7 @@ public final class NPCTeleportEffects {
     public static void depart(CustomEntity npc) {
         if (npc.level() instanceof ServerLevel level) {
             Vec3 at = npc.position();
-            // PORTAL 粒子会从偏移处飞回生成点，看起来像被吸入。
-            level.sendParticles(Objects.requireNonNull(ParticleTypes.PORTAL),
-                    at.x, at.y + npc.getBbHeight() * 0.5D, at.z, 16, 0.25D, 0.5D, 0.25D, 0.6D);
-            column(level, npc, at, false);
+            light(level, npc, at, DEPART, 0);
             sound(LAST_DEPART, npc, level, at, 0.22F, 0.8F);
         }
     }
@@ -63,21 +63,18 @@ public final class NPCTeleportEffects {
     public static void arrive(CustomEntity npc) {
         if (npc.level() instanceof ServerLevel level) {
             Vec3 at = npc.position();
-            level.sendParticles(Objects.requireNonNull(ParticleTypes.REVERSE_PORTAL),
-                    at.x, at.y + npc.getBbHeight() * 0.5D, at.z, 16, 0.2D, 0.45D, 0.2D, 0.06D);
-            column(level, npc, at, true);
+            light(level, npc, at, ARRIVE, 0);
             arriveSound(npc);
         }
     }
 
-    /** 一道光柱：count 为 0 时，三个偏移量直接作为粒子速度发送，用来告诉客户端方向和身高。 */
-    private static void column(ServerLevel level, CustomEntity npc, Vec3 at, boolean arriving) {
+    /** 一个粒子包画完整套光：count 为 0 时，三个偏移量直接作为粒子速度发送，用来告诉客户端画什么、NPC 多高、几个光点。 */
+    private static void light(ServerLevel level, CustomEntity npc, Vec3 at, int kind, int motes) {
         level.sendParticles(Objects.requireNonNull(ModParticles.TELEPORT.get()),
-                at.x, at.y + 0.02D, at.z, 0, arriving ? 1.0D : 0.0D, npc.getBbHeight(), 0.0D, 1.0D);
+                at.x, at.y + 0.02D, at.z, 0, kind, npc.getBbHeight(), motes, 1.0D);
     }
 
-    /** 只有到达音效，供自带显现粒子的首次到岗使用。 */
-    public static void arriveSound(CustomEntity npc) {
+    private static void arriveSound(CustomEntity npc) {
         if (npc.level() instanceof ServerLevel level) {
             sound(LAST_ARRIVE, npc, level, npc.position(), 0.28F, 1.25F);
         }
@@ -87,9 +84,7 @@ public final class NPCTeleportEffects {
     public static void afterglow(CustomEntity npc, int ticksLeft) {
         int count = afterglowCount(ticksLeft);
         if (count > 0 && npc.level() instanceof ServerLevel level) {
-            Vec3 at = npc.position();
-            level.sendParticles(Objects.requireNonNull(ParticleTypes.PORTAL),
-                    at.x, at.y + npc.getBbHeight() * 0.5D, at.z, count, 0.25D, 0.55D, 0.25D, 0.3D);
+            light(level, npc, npc.position(), LINGER, count);
         }
     }
 

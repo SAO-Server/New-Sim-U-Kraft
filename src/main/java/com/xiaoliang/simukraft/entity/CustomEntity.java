@@ -944,8 +944,8 @@ public class CustomEntity extends PathfinderMob {
 
             // 处理传送倒计时
             if (teleportCountdown > 0) {
-                if (hireArrivalTeleportActive && targetPos != null && this.tickCount % 2 == 0 && this.level() instanceof ServerLevel serverLevel) {
-                    spawnHireArrivalParticles(serverLevel, targetPos, false);
+                if (hireArrivalTeleportActive && targetPos != null && this.tickCount % 4 == 0) {
+                    gatherHireArrival(targetPos, 4);
                 }
                 if (!hireArrivalTeleportActive) {
                     NPCTeleportEffects.gather(this, teleportCountdown, WORK_TELEPORT_COUNTDOWN);
@@ -957,14 +957,13 @@ public class CustomEntity extends PathfinderMob {
             }
 
             if (hireArrivalRevealDelay > 0 && hireArrivalEffectPos != null && this.level() instanceof ServerLevel serverLevel) {
-                if (this.tickCount % 2 == 0) {
-                    spawnHireArrivalParticles(serverLevel, hireArrivalEffectPos, false);
+                if (this.tickCount % 3 == 0) {
+                    gatherHireArrival(hireArrivalEffectPos, 9);
                 }
                 hireArrivalRevealDelay--;
                 if (hireArrivalRevealDelay <= 0) {
                     this.setInvisible(false);
-                    spawnHireArrivalParticles(serverLevel, hireArrivalEffectPos, true);
-                    NPCTeleportEffects.arriveSound(this);
+                    NPCTeleportEffects.arrive(this);
                     safePlayArrivalVoice(serverLevel, hireArrivalEffectPos);
                     hireArrivalEffectPos = null;
                 }
@@ -1356,6 +1355,20 @@ public class CustomEntity extends PathfinderMob {
 
     private int aiRestoreDelay = -1; // AI恢复延迟计数器
 
+    /** 一次移动超过这个距离（格）就是传送，走路和跑步远达不到。 */
+    private static final double SNAP_DISTANCE = 3.0D;
+
+    /** 客户端收到新位置时，传送直接出现在目的地；原版会用三刻把身体平移过去，看起来像贴着地图滑行。 */
+    @Override
+    public void lerpTo(double x, double y, double z, float yRot, float xRot, int steps, boolean teleport) {
+        super.lerpTo(x, y, z, yRot, xRot, steps, teleport);
+        if (this.distanceToSqr(x, y, z) > SNAP_DISTANCE * SNAP_DISTANCE) {
+            this.lerpSteps = 0;
+            this.moveTo(x, y, z, yRot, xRot);
+            this.yBodyRot = this.yBodyRotO = yRot;
+        }
+    }
+
     private void performTeleport() {
         if (targetPos != null) {
             boolean hireArrivalTeleport = this.hireArrivalTeleportActive;
@@ -1367,7 +1380,7 @@ public class CustomEntity extends PathfinderMob {
             this.setYHeadRot(0);
             this.setYBodyRot(0);
 
-            // 普通传送在两端播放离开和到达效果；首次雇佣到岗使用工程方块上的显现特效。
+            // 普通传送在两端播放离开和到达效果；首次雇佣到岗先隐身，等光点聚拢后再播放到达效果。
             this.teleportParticleTimer = hireArrivalTeleport ? -1 : NPCTeleportEffects.AFTERGLOW_TICKS;
 
             // 执行传送
@@ -1380,6 +1393,7 @@ public class CustomEntity extends PathfinderMob {
                 NPCTeleportEffects.depart(this);
             }
             this.teleportTo(target.x, target.y, target.z);
+            this.hasImpulse = true; // 下一刻就把新位置发给客户端，不等定时同步，身体才和光柱同时到
             if (!hireArrivalTeleport) {
                 NPCTeleportEffects.arrive(this);
             }
@@ -1924,29 +1938,9 @@ public class CustomEntity extends PathfinderMob {
         this.setInvisible(false);
     }
 
-    private void spawnHireArrivalParticles(ServerLevel level, BlockPos effectPos, boolean burst) {
-        double x = effectPos.getX() + 0.5D;
-        double y = effectPos.getY() + 1.15D;
-        double z = effectPos.getZ() + 0.5D;
-
-        level.sendParticles(
-                ParticleTypes.DRAGON_BREATH,
-                x, y, z,
-                burst ? 30 : 8,
-                burst ? 0.45D : 0.18D,
-                burst ? 0.55D : 0.25D,
-                burst ? 0.45D : 0.18D,
-                burst ? 0.05D : 0.01D
-        );
-        level.sendParticles(
-                ParticleTypes.PORTAL,
-                x, y + 0.15D, z,
-                burst ? 18 : 4,
-                burst ? 0.30D : 0.10D,
-                burst ? 0.30D : 0.08D,
-                burst ? 0.30D : 0.10D,
-                burst ? 0.08D : 0.02D
-        );
+    /** 首次到岗：落点先有光点聚拢，随后和平时一样，在光柱里现身。 */
+    private void gatherHireArrival(BlockPos effectPos, int count) {
+        NPCTeleportEffects.gather(this, new Vec3(effectPos.getX() + 0.5D, effectPos.getY() + 1.0D, effectPos.getZ() + 0.5D), count);
     }
 
     public void setJob(String job) {

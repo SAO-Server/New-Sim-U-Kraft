@@ -3,12 +3,14 @@ package com.xiaoliang.simukraft.client.renderer;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.xiaoliang.simukraft.client.ModModelLayers;
 import com.xiaoliang.simukraft.client.model.CustomEntityModel;
+import com.xiaoliang.simukraft.client.particle.TeleportColumnParticle;
 import com.xiaoliang.simukraft.entity.CustomEntity;
 import com.xiaoliang.simukraft.entity.Gender;
 import com.xiaoliang.simukraft.utils.SkinManager;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
+import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.MobRenderer;
@@ -67,6 +69,18 @@ public class CustomEntityRenderer extends MobRenderer<CustomEntity, CustomEntity
             return;
         }
 
+        // 刚传送到达时在光柱里成形：先是一道细长的影子，几刻内展开成人。
+        float formed = TeleportColumnParticle.formed(entity.getX(), entity.getY(), entity.getZ(), partialTicks);
+        if (formed <= 0.02F) {
+            return;
+        }
+        if (formed < 1.0F) {
+            poseStack.pushPose();
+            poseStack.scale(formed, 1.0F + 0.45F * (1.0F - formed), formed);
+            super.render(entity, entityYaw, partialTicks, poseStack, buffer, LightTexture.pack(Math.max(LightTexture.block(packedLight), Math.round(15.0F * (1.0F - 0.6F * formed))), LightTexture.sky(packedLight)));
+            poseStack.popPose();
+            return;
+        }
         super.render(entity, entityYaw, partialTicks, poseStack, buffer, packedLight);
     }
 
