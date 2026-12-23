@@ -7,6 +7,7 @@ import com.xiaoliang.simukraft.entity.ai.IdleNearbyStrollGoal;
 import com.xiaoliang.simukraft.entity.ai.NPCBoundaryManager;
 import com.xiaoliang.simukraft.init.ModBlocks;
 import com.xiaoliang.simukraft.utils.NPCDataManager;
+import com.xiaoliang.simukraft.utils.NPCTeleportEffects;
 import com.xiaoliang.simukraft.utils.NPCVoiceManager;
 import com.xiaoliang.simukraft.utils.NameManager;
 import com.xiaoliang.simukraft.utils.ResidentManager;
@@ -981,7 +982,7 @@ public class CustomEntity extends PathfinderMob {
         // 处理传送粒子效果
         if (teleportParticleTimer > 0) {
             teleportParticleTimer--;
-            spawnTeleportParticles();
+            NPCTeleportEffects.afterglow(this, teleportParticleTimer);
         }
 
         // 处理门交互 - NPC可以自动开关门
@@ -1116,17 +1117,15 @@ public class CustomEntity extends PathfinderMob {
                         addBuilderXpForBlock(serverLevel.getServer());
 
                         // 添加白烟粒子效果
-                        for(int i = 0; i < 5; i++) {
-                            serverLevel.sendParticles(
-                                    ParticleTypes.CLOUD,
-                                    targetPos.getX() + 0.5,
-                                    targetPos.getY() + 0.1 + i * 0.2,
-                                    targetPos.getZ() + 0.5,
-                                    1,
-                                    0, 0.1, 0,
-                                    0.02
-                            );
-                        }
+                        serverLevel.sendParticles(
+                                ParticleTypes.CLOUD,
+                                targetPos.getX() + 0.5,
+                                targetPos.getY() + 0.5,
+                                targetPos.getZ() + 0.5,
+                                5,
+                                0.25, 0.25, 0.25,
+                                0.02
+                        );
 
                         // 更新进度
                         constructionProgress = constructionTask.getProgress();
@@ -1351,33 +1350,6 @@ public class CustomEntity extends PathfinderMob {
                 //npcId, npcName, skinName, genderStr, this.getUUID(), this.cityId, npcAge, this.isSick, npcLifespan);
     }
 
-    private void spawnTeleportParticles() {
-        if (this.level().isClientSide) return;
-
-        ServerLevel serverLevel = (ServerLevel) this.level();
-        Vec3 pos = this.position();
-        net.minecraft.util.RandomSource random = this.random;
-
-        // 在1格方块范围内生成粒子
-        for (int i = 0; i < 15; i++) {
-            double x = pos.x + (random.nextDouble() - 0.5) * 0.8;
-            // 降低粒子高度：从NPC头顶上方1.5格到3.5格的高度生成粒子
-            double y = pos.y + 0.0 + random.nextDouble() * 2.5;
-            double z = pos.z + (random.nextDouble() - 0.5) * 0.8;
-
-            // 加快下落速度，让粒子下落更迅速
-            double motionY = -0.5 - random.nextDouble() * 0.10;
-
-            serverLevel.sendParticles(
-                    ParticleTypes.PORTAL,
-                    x, y, z,
-                    1,
-                    0, motionY, 0,
-                    0.1
-            );
-        }
-    }
-
     private int aiRestoreDelay = -1; // AI恢复延迟计数器
 
     private void performTeleport() {
@@ -1392,7 +1364,7 @@ public class CustomEntity extends PathfinderMob {
             this.setYBodyRot(0);
 
             // 普通传送保留原粒子；首次雇佣到岗使用工程方块上的显现特效。
-            this.teleportParticleTimer = hireArrivalTeleport ? -1 : 120;
+            this.teleportParticleTimer = hireArrivalTeleport ? -1 : NPCTeleportEffects.AFTERGLOW_TICKS;
 
             // 执行传送
             Vec3 target = new Vec3(
@@ -1596,7 +1568,7 @@ public class CustomEntity extends PathfinderMob {
         this.targetPos = pos;
         this.teleportCountdown = 60; // 3秒 (60 ticks)
         this.isWorking = true;
-        this.teleportParticleTimer = 120; // 6秒粒子效果
+        this.teleportParticleTimer = NPCTeleportEffects.AFTERGLOW_TICKS; // 6秒粒子效果
 
         // 立即开始停止动作
         if (!this.level().isClientSide) {
