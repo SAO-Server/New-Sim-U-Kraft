@@ -947,6 +947,9 @@ public class CustomEntity extends PathfinderMob {
                 if (hireArrivalTeleportActive && targetPos != null && this.tickCount % 2 == 0 && this.level() instanceof ServerLevel serverLevel) {
                     spawnHireArrivalParticles(serverLevel, targetPos, false);
                 }
+                if (!hireArrivalTeleportActive) {
+                    NPCTeleportEffects.gather(this, teleportCountdown, WORK_TELEPORT_COUNTDOWN);
+                }
                 teleportCountdown--;
                 if (teleportCountdown <= 0) {
                     performTeleport();
@@ -961,6 +964,7 @@ public class CustomEntity extends PathfinderMob {
                 if (hireArrivalRevealDelay <= 0) {
                     this.setInvisible(false);
                     spawnHireArrivalParticles(serverLevel, hireArrivalEffectPos, true);
+                    NPCTeleportEffects.arriveSound(this);
                     safePlayArrivalVoice(serverLevel, hireArrivalEffectPos);
                     hireArrivalEffectPos = null;
                 }
@@ -1363,7 +1367,7 @@ public class CustomEntity extends PathfinderMob {
             this.setYHeadRot(0);
             this.setYBodyRot(0);
 
-            // 普通传送保留原粒子；首次雇佣到岗使用工程方块上的显现特效。
+            // 普通传送在两端播放离开和到达效果；首次雇佣到岗使用工程方块上的显现特效。
             this.teleportParticleTimer = hireArrivalTeleport ? -1 : NPCTeleportEffects.AFTERGLOW_TICKS;
 
             // 执行传送
@@ -1372,7 +1376,13 @@ public class CustomEntity extends PathfinderMob {
                     targetPos.getY() + 1.0,
                     targetPos.getZ() + 0.5
             );
+            if (!hireArrivalTeleport) {
+                NPCTeleportEffects.depart(this);
+            }
             this.teleportTo(target.x, target.y, target.z);
+            if (!hireArrivalTeleport) {
+                NPCTeleportEffects.arrive(this);
+            }
 
             // 保存目标位置用于事件触发
             BlockPos savedTargetPos = targetPos;
@@ -1563,12 +1573,15 @@ public class CustomEntity extends PathfinderMob {
         }
     }
 
+    /** 普通工作传送的倒计时（tick），3 秒。 */
+    private static final int WORK_TELEPORT_COUNTDOWN = 60;
+
     public void scheduleTeleport(BlockPos pos) {
         clearHireArrivalTeleportState();
         this.targetPos = pos;
-        this.teleportCountdown = 60; // 3秒 (60 ticks)
+        this.teleportCountdown = WORK_TELEPORT_COUNTDOWN;
         this.isWorking = true;
-        this.teleportParticleTimer = NPCTeleportEffects.AFTERGLOW_TICKS; // 6秒粒子效果
+        this.teleportParticleTimer = -1; // 倒计时期间由聚拢粒子表现，到达后才有余光
 
         // 立即开始停止动作
         if (!this.level().isClientSide) {
@@ -1609,6 +1622,8 @@ public class CustomEntity extends PathfinderMob {
         this.hireArrivalEffectPos = pos;
 
         if (!this.level().isClientSide) {
+            // 隐身等待期间原地不再有人影，先交代一次离开。
+            NPCTeleportEffects.depart(this);
             this.setInvisible(true);
             this.setNoAi(true);
             this.getNavigation().stop();
