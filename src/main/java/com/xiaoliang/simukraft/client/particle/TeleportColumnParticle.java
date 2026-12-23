@@ -20,8 +20,10 @@ import net.minecraftforge.fml.common.Mod;
  * 离开时迅速收窄并向上抽走；到达时从一条细线落下、展开，然后不均匀地碎散。
  */
 public class TeleportColumnParticle extends TextureSheetParticle {
-    private static final int DEPART_TICKS = 9;
-    private static final int ARRIVE_TICKS = 13;
+    private static final int DEPART_TICKS = 12;
+    private static final int ARRIVE_TICKS = 18;
+    /** 向镜头靠近的距离（格），让光柱罩在 NPC 身前，而不是被身体挡住。 */
+    private static final double TOWARDS_CAMERA = 0.4D;
     private final SpriteSet sprites;
     private final boolean arriving;
     private final float height;
@@ -64,9 +66,10 @@ public class TeleportColumnParticle extends TextureSheetParticle {
         double y = this.y - eye.y;
         double z = this.z - eye.z;
         double distance = Math.sqrt(x * x + z * z);
-        if (distance < 1.0E-3D) {
+        if (distance <= TOWARDS_CAMERA) {
             return;
         }
+        double nearer = 1.0D - TOWARDS_CAMERA / distance;
         float progress = Mth.clamp((this.age + partial) / this.lifetime, 0.0F, 1.0F);
         double wide = halfWidth(this.arriving, progress);
         double tall = this.height * stretch(this.arriving, progress);
@@ -74,10 +77,10 @@ public class TeleportColumnParticle extends TextureSheetParticle {
         double sideX = z / distance * wide;
         double sideZ = -x / distance * wide;
         float alpha = Math.min(1.0F, (1.0F - progress) * 3.0F);
-        corner(out, x - sideX, y, z - sideZ, getU0(), getV1(), alpha);
-        corner(out, x - sideX, y + tall, z - sideZ, getU0(), getV0(), alpha);
-        corner(out, x + sideX, y + tall, z + sideZ, getU1(), getV0(), alpha);
-        corner(out, x + sideX, y, z + sideZ, getU1(), getV1(), alpha);
+        corner(out, x * nearer - sideX, y, z * nearer - sideZ, getU0(), getV1(), alpha);
+        corner(out, x * nearer - sideX, y + tall, z * nearer - sideZ, getU0(), getV0(), alpha);
+        corner(out, x * nearer + sideX, y + tall, z * nearer + sideZ, getU1(), getV0(), alpha);
+        corner(out, x * nearer + sideX, y, z * nearer + sideZ, getU1(), getV1(), alpha);
     }
 
     private void corner(VertexConsumer out, double x, double y, double z, float u, float v, float alpha) {
