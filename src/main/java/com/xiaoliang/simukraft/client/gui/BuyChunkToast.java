@@ -2,6 +2,7 @@ package com.xiaoliang.simukraft.client.gui;
 
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
@@ -9,46 +10,56 @@ import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.ChunkPos;
 
 import javax.annotation.Nonnull;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Objects;
 
+/**
+ * 购买区块结果弹窗，从地图右下角滑入。宽度随内容变化，超出可用宽度的提示自动换行并向上增高。
+ */
 public class BuyChunkToast extends AbstractWidget {
-    private ChunkPos chunkPos;
-    private double cost;
+    private static final int MIN_WIDTH = 200;
+    private static final int MAX_WIDTH = 280;
+    private static final int PADDING = 10;
+    private static final int TITLE_GAP = 15; // 标题到正文的行距
+    private static final int LINE_HEIGHT = 11;
+    private static final int COLOR_SUCCESS = 0x55FF55;
+    private static final int COLOR_FAILED = 0xFF5555;
+    private static final int COLOR_TEXT = 0xFFFFFF;
+
+    private final int right; // 停留时的右边缘
+    private final int bottom; // 下边缘，内容变高时向上生长
+    private final int availableWidth;
     private boolean success;
-    private String errorMessage;
+    private Component title = Component.empty();
+    private List<FormattedCharSequence> lines = List.of();
+    private int displayTime; // 停留时间（毫秒）
     private long startedAt; // 动画开始的真实时间（毫秒），与帧率无关
     private boolean leaving = false;
     private float opacity = 1.0F;
-    private final int totalAnimationTime = 3000; // 总动画时间（毫秒）
     private boolean isVisible = true;
     private final int slideInTime = 300; // 滑入时间（毫秒）
-    private final int displayTime = 2000; // 显示时间（毫秒）
     private final int slideOutTime = 700; // 滑出时间（毫秒）
-    private final int originalX; // 原始X坐标（屏幕外）
-    private final int originalY; // 原始Y坐标（屏幕外）
-    private final int targetX; // 目标X坐标（屏幕内）
+    private int originalX; // 滑入前的X坐标（屏幕外）
+    private int targetX; // 停留时的X坐标（屏幕内）
 
-    public BuyChunkToast(int x, int y, ChunkPos chunkPos, double cost, boolean success, String errorMessage) {
-        super(x, y, 200, 50, Component.empty());
-        this.chunkPos = chunkPos;
-        this.cost = cost;
-        this.success = success;
-        this.errorMessage = errorMessage;
-        
-        // 设置目标坐标（屏幕内）
-        this.targetX = x;
-        
-        // 设置原始坐标（屏幕外，从右下角滑入）
-        this.originalX = x + this.width;
-        this.originalY = y;
-        
-        // 初始位置设置为屏幕外
+    /**
+     * @param right 停留时的右边缘
+     * @param bottom 停留时的下边缘
+     * @param availableWidth 允许占用的最大宽度
+     */
+    public BuyChunkToast(int right, int bottom, int availableWidth, ChunkPos chunkPos, double cost, boolean success, String errorMessage) {
+        super(right, bottom, MIN_WIDTH, 0, Component.empty());
+        this.right = right;
+        this.bottom = bottom;
+        this.availableWidth = availableWidth;
+        layout(chunkPos, cost, success, errorMessage);
         this.setX(originalX);
-        this.setY(originalY);
         this.startedAt = Util.getMillis();
         playUiSound(SoundEvents.UI_TOAST_IN);
     }
@@ -57,16 +68,48 @@ public class BuyChunkToast extends AbstractWidget {
      * 用新的购买结果替换当前内容。已停留的弹窗保持原位并重新计时；正在滑出的弹窗从当前位置滑回。
      */
     public void show(ChunkPos chunkPos, double cost, boolean success, String errorMessage) {
-        this.chunkPos = chunkPos;
-        this.cost = cost;
-        this.success = success;
-        this.errorMessage = errorMessage;
         // 由当前位置反推滑入进度，避免弹窗跳回屏幕外。
         float shown = Mth.clamp((float) (originalX - this.getX()) / (originalX - targetX), 0.0F, 1.0F);
+        layout(chunkPos, cost, success, errorMessage);
         this.startedAt = Util.getMillis() - (long) (slideInTime * inverseEaseOut(shown));
         this.leaving = false;
         this.isVisible = true;
         playUiSound(SoundEvents.UI_TOAST_IN);
+    }
+
+    /** 按内容计算文字、尺寸和停留时间。 */
+    private void layout(ChunkPos chunkPos, double cost, boolean success, String errorMessage) {
+        Font font = nn(Minecraft.getInstance().font);
+        this.success = success;
+        this.title = Component.translatable(success ? "gui.buy_chunk_toast.title" : "gui.buy_chunk_toast.failed");
+        List<Component> body = new ArrayList<>();
+        if (success) {
+            body.add(Component.literal(String.format("(%d, %d)", chunkPos.x, chunkPos.z)));
+            body.add(Component.literal(String.format("$%.2f", cost)).withStyle(style -> style.withColor(COLOR_SUCCESS)));
+        } else if (errorMessage != null && !errorMessage.isEmpty()) {
+            body.add(Component.translatable(errorMessage));
+        }
+        int widest = font.width(title);
+        for (Component line : body) {
+            widest = Math.max(widest, font.width(line));
+        }
+        this.width = fitWidth(widest, availableWidth);
+        List<FormattedCharSequence> wrapped = new ArrayList<>();
+        for (Component line : body) {
+            wrapped.addAll(font.split(line, this.width - PADDING * 2));
+        }
+        this.lines = wrapped;
+        this.height = PADDING + TITLE_GAP + wrapped.size() * LINE_HEIGHT + PADDING - 3;
+        this.targetX = right - this.width;
+        this.originalX = right + PADDING;
+        this.setY(bottom - this.height);
+        // 失败原因需要读完，停得更久。
+        this.displayTime = success ? 2000 : 3500;
+    }
+
+    /** 内容宽度加边距，限制在最小、最大和可用宽度之间。 */
+    static int fitWidth(int textWidth, int availableWidth) {
+        return Math.min(Math.max(MIN_WIDTH, Math.min(MAX_WIDTH, textWidth + PADDING * 2)), Math.max(PADDING * 4, availableWidth));
     }
 
     @Override
@@ -83,8 +126,8 @@ public class BuyChunkToast extends AbstractWidget {
         if (textAlpha < 8) {
             return;
         }
-        int bgAlpha = Math.round(128 * opacity); // 半透明背景
-        int backgroundColor = (bgAlpha << 24) | 0x333333; // ARGB格式
+        int bgAlpha = Math.round(208 * opacity); // 压住下方的地图颜色，保证文字可读
+        int backgroundColor = (bgAlpha << 24) | 0x1E1E1E; // ARGB格式
         
         // 绘制背景
         safeGuiGraphics.fill(this.getX(), this.getY(), this.getX() + this.width, this.getY() + this.height, backgroundColor);
@@ -96,40 +139,16 @@ public class BuyChunkToast extends AbstractWidget {
         safeGuiGraphics.fill(this.getX(), this.getY(), this.getX() + 1, this.getY() + this.height, borderColor); // 左边框
         safeGuiGraphics.fill(this.getX() + this.width - 1, this.getY(), this.getX() + this.width, this.getY() + this.height, borderColor); // 右边框
         
-        // 绘制标题
-        Component title;
-        int titleColor;
-        
-        if (success) {
-            // 购买成功
-            title = Component.translatable("gui.buy_chunk_toast.title");
-            titleColor = (textAlpha << 24) | 0x00FF00; // 绿色标题
-            
-            // 绘制区块位置
-            String chunkCoords = safeString(String.format("(%d, %d)", chunkPos.x, chunkPos.z));
-            Component coords = nn(Component.literal(chunkCoords));
-            int coordsColor = (textAlpha << 24) | 0xFFFFFF; // 白色区块坐标
-            safeGuiGraphics.drawString(font, coords, this.getX() + 10, this.getY() + 25, coordsColor);
-            
-            // 绘制花费金额
-            String costText = safeString(String.format("$%.2f", cost));
-            Component costComponent = nn(Component.literal(costText));
-            int costColor = (textAlpha << 24) | 0x00FF00; // 绿色花费金额
-            safeGuiGraphics.drawString(font, costComponent, this.getX() + 10, this.getY() + 40, costColor);
-        } else {
-            // 购买失败
-            title = nn(Component.translatable("gui.buy_chunk_toast.failed"));
-            titleColor = (textAlpha << 24) | 0xFF0000; // 红色标题
-            
-            // 绘制错误信息
-            Component errorComponent = errorMessage != null && !errorMessage.isEmpty()
-                    ? nn(Component.translatable(safeString(errorMessage)))
-                    : nn(Component.empty());
-            int errorColor = (textAlpha << 24) | 0xFFFFFF; // 白色错误信息
-            safeGuiGraphics.drawString(font, errorComponent, this.getX() + 10, this.getY() + 25, errorColor);
+        // 左侧色条与标题同色
+        int accent = success ? COLOR_SUCCESS : COLOR_FAILED;
+        safeGuiGraphics.fill(this.getX() + 1, this.getY() + 1, this.getX() + 4, this.getY() + this.height - 1, (textAlpha << 24) | accent);
+
+        safeGuiGraphics.drawString(font, title, this.getX() + PADDING, this.getY() + PADDING, (textAlpha << 24) | accent);
+        int lineY = this.getY() + PADDING + TITLE_GAP;
+        for (FormattedCharSequence line : lines) {
+            safeGuiGraphics.drawString(font, line, this.getX() + PADDING, lineY, (textAlpha << 24) | COLOR_TEXT);
+            lineY += LINE_HEIGHT;
         }
-        
-        safeGuiGraphics.drawString(font, nn(title), this.getX() + 10, this.getY() + 10, titleColor);
     }
 
     @Override
@@ -155,7 +174,7 @@ public class BuyChunkToast extends AbstractWidget {
             this.opacity = 1.0F;
         }
         // 3. 滑出阶段：先慢后快，同时淡出
-        else if (currentTime < totalAnimationTime) {
+        else if (currentTime < slideInTime + displayTime + slideOutTime) {
             if (!leaving) {
                 leaving = true;
                 playUiSound(SoundEvents.UI_TOAST_OUT);
@@ -196,10 +215,5 @@ public class BuyChunkToast extends AbstractWidget {
     @Nonnull
     private static <T> T nn(T value) {
         return Objects.requireNonNull(value);
-    }
-
-    @Nonnull
-    private static String safeString(String value) {
-        return nn(value);
     }
 }

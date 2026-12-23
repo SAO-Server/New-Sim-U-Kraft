@@ -458,8 +458,8 @@ public class CityMapCanvas extends AbstractWidget implements CityControlBoxesRes
      * 添加购买区块弹窗（带结果）
      */
     private void addBuyChunkToast(ChunkPos chunkPos, double cost, boolean success, String errorMessage) {
-        int x = this.getX() + this.width - 210;
-        int y = this.getY() + this.height - 60;
+        int right = this.getX() + this.width - 10;
+        int bottom = this.getY() + this.height - 10;
 
         boolean found = false;
         for (BuyChunkToast toast : buyChunkToasts) {
@@ -471,7 +471,7 @@ public class CityMapCanvas extends AbstractWidget implements CityControlBoxesRes
         }
 
         if (!found) {
-            BuyChunkToast toast = new BuyChunkToast(x, y, chunkPos, cost, success, errorMessage);
+            BuyChunkToast toast = new BuyChunkToast(right, bottom, this.width - 20, chunkPos, cost, success, errorMessage);
             buyChunkToasts.add(toast);
         }
     }
