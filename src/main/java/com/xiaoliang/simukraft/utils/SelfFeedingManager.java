@@ -176,9 +176,9 @@ public final class SelfFeedingManager {
             npc.setWorkSubState(WorkSubState.WORKING);
             npc.setWorking(true);
             if (workPos != null) {
-                spawnTeleportParticles(npc);
+                NPCTeleportEffects.depart(npc);
                 npc.teleportTo(workPos.getX() + 0.5D, workPos.getY() + 1.0D, workPos.getZ() + 0.5D);
-                spawnTeleportParticles(npc);
+                NPCTeleportEffects.arrive(npc);
             }
             restoreJobSpecificWorkState(npc, npcId, previousJob, level);
         } else {
@@ -244,21 +244,6 @@ public final class SelfFeedingManager {
 
         if ("warehouse_manager".equals(previousJob)) {
             com.xiaoliang.simukraft.job.jobs.warehousemanager.WarehouseManagerWorkService.INSTANCE.restoreWorkState(npc, npcId, level);
-        }
-    }
-
-    private static void spawnTeleportParticles(CustomEntity npc) {
-        if (!(npc.level() instanceof ServerLevel serverLevel)) {
-            return;
-        }
-        for (int i = 0; i < 20; i++) {
-            serverLevel.sendParticles(
-                    net.minecraft.core.particles.ParticleTypes.PORTAL,
-                    npc.getX(), npc.getY() + 1.0D, npc.getZ(),
-                    1,
-                    0.5D, 0.5D, 0.5D,
-                    0.1D
-            );
         }
     }
 

@@ -561,9 +561,9 @@ public class NPCRestHandler {
                         LOGGER.info("[NPCRestHandler] NPC {} 距离工作岗位{}格，传送回工作岗位: {}",
                             npc.getFullName(), distance, workPos);
                     }
-                    spawnTeleportParticles(npc);
+                    NPCTeleportEffects.depart(npc);
                     npc.teleportTo(workPos.getX() + 0.5, workPos.getY() + 1, workPos.getZ() + 0.5);
-                    spawnTeleportParticles(npc);
+                    NPCTeleportEffects.arrive(npc);
 
                     // 传送后直接恢复工作状态
                     restoreWorkStatus(npc, npcUuid, previousWorkStatus, previousJob, level);
@@ -1278,7 +1278,7 @@ public class NPCRestHandler {
         BlockPos teleportPos = resolveHomeTeleportPos(npc, level, homePos);
 
         // 在原地生成传送粒子效果
-        spawnTeleportParticles(npc);
+        NPCTeleportEffects.depart(npc);
 
         // 传送NPC到家中
         npc.teleportTo(
@@ -1288,7 +1288,7 @@ public class NPCRestHandler {
         );
 
         // 在目的地生成传送粒子效果
-        spawnTeleportParticles(npc);
+        NPCTeleportEffects.arrive(npc);
 
         if (ServerConfig.isDebugLogEnabled()) {
             LOGGER.info("[NPCRestHandler] NPC {} 已传送回家并添加粒子效果", npc.getFullName());
@@ -1425,47 +1425,6 @@ public class NPCRestHandler {
         npcPathfindingStatus.put(npc.getUUID(), false);
         npc.stopAllMovement();
         npc.setStatusLabel("gui.npc.status.at_home");
-    }
-
-    /**
-     * 生成传送粒子效果
-     */
-    private static void spawnTeleportParticles(CustomEntity npc) {
-        if (npc.level().isClientSide) return;
-
-        net.minecraft.server.level.ServerLevel serverLevel = (net.minecraft.server.level.ServerLevel) npc.level();
-        net.minecraft.world.phys.Vec3 pos = npc.position();
-        net.minecraft.util.RandomSource random = npc.getRandom();
-
-        // 生成末影珍珠传送粒子效果
-        for (int i = 0; i < 12; i++) {
-            double x = pos.x + (random.nextDouble() - 0.5);
-            double y = pos.y + random.nextDouble() * 2.0;
-            double z = pos.z + (random.nextDouble() - 0.5);
-
-            serverLevel.sendParticles(
-                Objects.requireNonNull(net.minecraft.core.particles.ParticleTypes.PORTAL),
-                x, y, z,
-                1,
-                0, 0, 0,
-                0.5
-            );
-        }
-
-        // 生成一些烟雾粒子
-        for (int i = 0; i < 4; i++) {
-            double x = pos.x + (random.nextDouble() - 0.5) * 0.5;
-            double y = pos.y + random.nextDouble();
-            double z = pos.z + (random.nextDouble() - 0.5) * 0.5;
-
-            serverLevel.sendParticles(
-                Objects.requireNonNull(net.minecraft.core.particles.ParticleTypes.LARGE_SMOKE),
-                x, y, z,
-                1,
-                0, 0.1, 0,
-                0.02
-            );
-        }
     }
 
     // simukraft: 界限解锁时间，23900 tick（约早上5:58），让NPC可以提前出发去工作
@@ -2300,9 +2259,9 @@ public class NPCRestHandler {
             // 距离太远，直接传送
             //    LOGGER.info("[NPCRestHandler] NPC {} 距离工作岗位{}格，直接传送", npc.getFullName(), distance);
             //    LOGGER.info("[NPCRestHandler] NPC {} 距离工作岗位{}格，直接传送", npc.getFullName(), distance);
-            spawnTeleportParticles(npc);
+            NPCTeleportEffects.depart(npc);
             npc.teleportTo(workPos.getX() + 0.5, workPos.getY() + 1, workPos.getZ() + 0.5);
-            spawnTeleportParticles(npc);
+            NPCTeleportEffects.arrive(npc);
 
             // 直接恢复工作状态
             restoreWorkStatus(npc, npcUuid, previousWorkStatus, previousJob, level);
@@ -2409,9 +2368,9 @@ public class NPCRestHandler {
             npc.getNavigation().stop();
 
             // 传送
-            spawnTeleportParticles(npc);
+            NPCTeleportEffects.depart(npc);
             npc.teleportTo(workPos.getX() + 0.5, workPos.getY() + 1, workPos.getZ() + 0.5);
-            spawnTeleportParticles(npc);
+            NPCTeleportEffects.arrive(npc);
 
             // 恢复工作状态
             restoreWorkStatus(npc, npcUuid, workData.previousWorkStatus, workData.job, level);

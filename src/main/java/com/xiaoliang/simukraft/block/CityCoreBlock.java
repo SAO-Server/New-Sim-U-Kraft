@@ -85,22 +85,6 @@ public class CityCoreBlock extends Block {
     }
 
     @Override
-    @SuppressWarnings("deprecation")
-    public void onPlace(@Nonnull BlockState state, @Nonnull Level level, @Nonnull BlockPos pos, @Nonnull BlockState oldState, boolean isMoving) {
-        if (!oldState.is(Objects.requireNonNull(state.getBlock()))) {
-            SoundEvent sound = Objects.requireNonNull(net.minecraft.sounds.SoundEvents.METAL_PLACE);
-            level.playSound(null, pos, sound, SoundSource.BLOCKS, 1.0F, 1.0F);
-        }
-        super.onPlace(
-                Objects.requireNonNull(state),
-                Objects.requireNonNull(level),
-                Objects.requireNonNull(pos),
-                Objects.requireNonNull(oldState),
-                isMoving
-        );
-    }
-
-    @Override
     public @Nonnull InteractionResult use(@Nonnull BlockState state, @Nonnull Level level, @Nonnull BlockPos pos, @Nonnull Player player, @Nonnull InteractionHand hand, @Nonnull BlockHitResult hit) {
         if (level.isClientSide) {
             CheckCityStatusPacket packet = new CheckCityStatusPacket(pos);

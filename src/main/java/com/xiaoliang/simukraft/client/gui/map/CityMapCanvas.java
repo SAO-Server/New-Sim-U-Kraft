@@ -65,9 +65,6 @@ public class CityMapCanvas extends AbstractWidget implements CityControlBoxesRes
 
     private final List<BuyChunkToast> buyChunkToasts = new ArrayList<>();
 
-    private int soundTimer = 0;
-    private boolean playSoundOut = false;
-
     private final List<MapMarker> markers = new ArrayList<>();
     private final ClientCityChunkData clientCityChunkData = ClientCityChunkData.getInstance();
 
@@ -270,16 +267,6 @@ public class CityMapCanvas extends AbstractWidget implements CityControlBoxesRes
         updateBuyChunkToasts();
         renderBuyChunkToasts(guiGraphics, mouseX, mouseY, partialTicks);
         renderStyleSwitcher(guiGraphics, mouseX, mouseY);
-
-        if (playSoundOut) {
-            soundTimer++;
-            if (soundTimer >= 100) {
-                Minecraft.getInstance().getSoundManager()
-                        .play(nn(SimpleSoundInstance.forUI(nn(SoundEvents.UI_TOAST_OUT), 1.0F)));
-                playSoundOut = false;
-                soundTimer = 0;
-            }
-        }
     }
 
     /**
@@ -471,20 +458,20 @@ public class CityMapCanvas extends AbstractWidget implements CityControlBoxesRes
      * 添加购买区块弹窗（带结果）
      */
     private void addBuyChunkToast(ChunkPos chunkPos, double cost, boolean success, String errorMessage) {
-        int x = this.getX() + this.width - 210;
-        int y = this.getY() + this.height - 60;
+        int right = this.getX() + this.width - 10;
+        int bottom = this.getY() + this.height - 10;
 
         boolean found = false;
         for (BuyChunkToast toast : buyChunkToasts) {
             if (toast.isVisible()) {
-                toast.resetAnimation();
+                toast.show(chunkPos, cost, success, errorMessage);
                 found = true;
                 break;
             }
         }
 
         if (!found) {
-            BuyChunkToast toast = new BuyChunkToast(x, y, chunkPos, cost, success, errorMessage);
+            BuyChunkToast toast = new BuyChunkToast(right, bottom, this.width - 20, chunkPos, cost, success, errorMessage);
             buyChunkToasts.add(toast);
         }
     }
@@ -989,8 +976,6 @@ public class CityMapCanvas extends AbstractWidget implements CityControlBoxesRes
                     if (currentCityId != null) {
                         BuyChunkPacket packet = new BuyChunkPacket(currentCityId, confirmChunkPos);
                         NetworkManager.INSTANCE.sendToServer(packet);
-                        playSoundOut = true;
-                        soundTimer = 0;
                     }
                     showConfirmWindow = false;
                     confirmChunkPos = null;
