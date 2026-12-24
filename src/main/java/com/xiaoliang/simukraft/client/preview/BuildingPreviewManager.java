@@ -19,6 +19,8 @@ import java.util.List;
 @SuppressWarnings("null")
 public class BuildingPreviewManager {
     private static final List<SchematicBlockData> schematicBlocks = new ArrayList<>();
+    /** 预览方块每换一批就加一，别处据此判断缓存是否过期。 */
+    private static int blocksRevision;
     private static BlockPos previewOrigin = BlockPos.ZERO;
     private static int rotation = 0;
     private static boolean isPreviewActive = false;
@@ -46,6 +48,7 @@ public class BuildingPreviewManager {
 
     public static void loadBlocks() {
         schematicBlocks.clear();
+        blocksRevision++;
 
         String filePath = "simukraftbuilding/" + currentCategory + "/" + currentFileName + ".nbt";
         List<SchematicNBTLoader.SchematicBlock> blocks = SchematicNBTLoader.loadSchematicBlocks(filePath);
@@ -211,6 +214,7 @@ public class BuildingPreviewManager {
     private static void updateBlockPositions(BlockPos offset) {
         List<SchematicBlockData> oldBlocks = new ArrayList<>(schematicBlocks);
         schematicBlocks.clear();
+        blocksRevision++;
 
         for (SchematicBlockData block : oldBlocks) {
             BlockPos newPos = block.pos().offset(offset);
@@ -346,6 +350,7 @@ public class BuildingPreviewManager {
 
     public static void clearPreview() {
         schematicBlocks.clear();
+        blocksRevision++;
         isPreviewActive = false;
         rotation = 0;
         if (cachedMesh != null) {
@@ -353,6 +358,10 @@ public class BuildingPreviewManager {
             cachedMesh = null;
         }
         Simukraft.LOGGER.info(Component.translatable("message.preview.building.cleared").getString());
+    }
+
+    public static int getBlocksRevision() {
+        return blocksRevision;
     }
 
     public static List<SchematicBlockData> getActiveBlocks() {

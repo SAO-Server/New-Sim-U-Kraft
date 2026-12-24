@@ -97,6 +97,14 @@ public class BuildingBoundsRenderer {
     private static final double OUTLINE_CORNER_LENGTH = 1.5;
     private static final double[][][] HATCH_STRIPES = hatchStripes(2, 0.13);
 
+    /** 侵入检测的结果。预览有上万个方块时逐帧重查很费，所以预览挪动时重查，否则每几刻重查一次（世界方块和建筑会变）。 */
+    private static final int INTRUSION_REFRESH_TICKS = 5;
+    private static Map<BlockPos, Integer> cachedIntrusions = Map.of();
+    private static Set<PlacedBuildingManager.PlacedBuildingData> cachedIntruded = Set.of();
+    private static int cachedRevision = -1;
+    private static long cachedAt;
+    private static Object cachedLevel;
+
     // 预览侵入检测开关（仅放置者可见）
     private static UUID previewPlayerId = null;
 
@@ -322,6 +330,25 @@ public class BuildingBoundsRenderer {
      * 仅放置预览图的玩家可见，同时显示被侵入建筑的白色界限框
      */
     private static void renderPreviewIntrusions(PoseStack poseStack, Vec3 cameraPos, Minecraft mc) {
+        int revision = BuildingPreviewManager.getBlocksRevision();
+        long now = mc.level.getGameTime();
+        if (revision != cachedRevision || mc.level.dimension() != cachedLevel || Math.abs(now - cachedAt) >= INTRUSION_REFRESH_TICKS) {
+            cachedRevision = revision;
+            cachedLevel = mc.level.dimension();
+            cachedAt = now;
+            findIntrusions(mc);
+        }
+        renderIntrusions(poseStack, cameraPos, cachedIntrusions);
+
+        // 渲染所有被侵入建筑的白色界限框（menglannnn: 让玩家清楚看到被侵入的建筑范围）
+        for (PlacedBuildingManager.PlacedBuildingData building : cachedIntruded) {
+            renderBuildingBoundsForIntrusion(poseStack, cameraPos, building);
+        }
+    }
+
+    private static void findIntrusions(Minecraft mc) {
+        cachedIntrusions = Map.of();
+        cachedIntruded = Set.of();
         List<SchematicBlockData> previewBlocks = BuildingPreviewManager.getActiveBlocks();
         if (previewBlocks.isEmpty()) return;
 
@@ -364,12 +391,8 @@ public class BuildingBoundsRenderer {
                 break; // 找到一个侵入即可，不需要检查其他建筑
             }
         }
-        renderIntrusions(poseStack, cameraPos, intrusions);
-
-        // 渲染所有被侵入建筑的白色界限框（menglannnn: 让玩家清楚看到被侵入的建筑范围）
-        for (PlacedBuildingManager.PlacedBuildingData building : intrudedBuildings) {
-            renderBuildingBoundsForIntrusion(poseStack, cameraPos, building);
-        }
+        cachedIntrusions = intrusions;
+        cachedIntruded = intrudedBuildings;
     }
 
     /**
