@@ -963,7 +963,7 @@ public class CustomEntity extends PathfinderMob {
                 hireArrivalRevealDelay--;
                 if (hireArrivalRevealDelay <= 0) {
                     this.setInvisible(false);
-                    NPCTeleportEffects.arrive(this);
+                    NPCTeleportEffects.arriveHired(this);
                     safePlayArrivalVoice(serverLevel, hireArrivalEffectPos);
                     hireArrivalEffectPos = null;
                 }
@@ -1393,7 +1393,7 @@ public class CustomEntity extends PathfinderMob {
                 NPCTeleportEffects.depart(this);
             }
             this.teleportTo(target.x, target.y, target.z);
-            this.hasImpulse = true; // 下一刻就把新位置发给客户端，不等定时同步，身体才和光柱同时到
+            this.hasImpulse = true; // 下一刻就把新位置发给客户端，不等定时同步，身体才和光同时到
             if (!hireArrivalTeleport) {
                 NPCTeleportEffects.arrive(this);
             }
@@ -1938,9 +1938,9 @@ public class CustomEntity extends PathfinderMob {
         this.setInvisible(false);
     }
 
-    /** 首次到岗：落点先有光点聚拢，随后和平时一样，在光柱里现身。 */
+    /** 首次到岗：落点先有光点聚拢，随后和平时一样，在光里现身。 */
     private void gatherHireArrival(BlockPos effectPos, int count) {
-        NPCTeleportEffects.gather(this, new Vec3(effectPos.getX() + 0.5D, effectPos.getY() + 1.0D, effectPos.getZ() + 0.5D), count);
+        NPCTeleportEffects.gatherHired(this, new Vec3(effectPos.getX() + 0.5D, effectPos.getY() + 1.0D, effectPos.getZ() + 0.5D), count);
     }
 
     public void setJob(String job) {

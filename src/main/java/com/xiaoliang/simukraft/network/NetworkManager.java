@@ -6,15 +6,19 @@ import com.xiaoliang.simukraft.world.CityData;
 import com.xiaoliang.simukraft.world.CityPermissionManager;
 import com.xiaoliang.simukraft.world.PopulationData;
 import com.xiaoliang.simukraft.world.SimukraftWorldData;
+import net.minecraft.network.Connection;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraftforge.network.ConnectionData;
 import net.minecraftforge.network.NetworkDirection;
+import net.minecraftforge.network.NetworkHooks;
 import net.minecraftforge.network.NetworkRegistry;
 import net.minecraftforge.network.simple.SimpleChannel;
 
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -29,9 +33,35 @@ public class NetworkManager {
             PROTOCOL_VERSION::equals
     );
 
+    private static final String EFFECTS_VERSION = "1";
+    private static final ResourceLocation EFFECTS_NAME = new ResourceLocation("simukraft", "effects");
+    /** 只传画面表现的可选频道：任一端没有它也能照常连接。发送前须用 {@link #hasEffects} 确认对方有，没有时改用原版粒子。 */
+    public static final SimpleChannel EFFECTS = NetworkRegistry.newSimpleChannel(
+            EFFECTS_NAME,
+            () -> EFFECTS_VERSION,
+            NetworkRegistry.acceptMissingOr(EFFECTS_VERSION),
+            NetworkRegistry.acceptMissingOr(EFFECTS_VERSION)
+    );
+
     private static int id = 0;
 
+    /**
+     * 对方是否有 {@link #EFFECTS}，以握手时对方自报的频道列表为准。
+     * 不能用 {@link SimpleChannel#isRemotePresent}：它还会看 minecraft:register 的回包，而 Forge 客户端回包时把收到的频道名也一并送回，
+     * 没有这个频道的旧版本客户端因此会被当成有。
+     */
+    public static boolean hasEffects(Connection connection) {
+        ConnectionData data = connection.channel() == null ? null : NetworkHooks.getConnectionData(connection);
+        return data != null && EFFECTS_VERSION.equals(data.getChannels().get(EFFECTS_NAME));
+    }
+
     public static void register() {
+        EFFECTS.registerMessage(0, TeleportLightPacket.class,
+                TeleportLightPacket::encode,
+                TeleportLightPacket::decode,
+                TeleportLightPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+
         INSTANCE.registerMessage(id++, SyncDayPacket.class,
                 SyncDayPacket::encode,
                 SyncDayPacket::new,
