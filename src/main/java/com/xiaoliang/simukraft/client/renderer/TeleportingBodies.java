@@ -1,6 +1,7 @@
 package com.xiaoliang.simukraft.client.renderer;
 
 import com.xiaoliang.simukraft.Simukraft;
+import com.xiaoliang.simukraft.client.EffectComfort;
 import com.xiaoliang.simukraft.client.particle.TeleportLightParticle;
 import com.xiaoliang.simukraft.entity.CustomEntity;
 import com.xiaoliang.simukraft.init.ModEntities;
@@ -20,14 +21,18 @@ import net.minecraftforge.fml.common.Mod;
 
 import javax.annotation.Nullable;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 
 /**
  * 正在传送的 NPC 身体：到达的那一个在光里自下而上成形；离开的那一个在原地留下一份静止的副本，自下而上消散。
+ * 逐像素成形要不断改写贴图，所以同时只给最近的几个；其余的只有光环和光，身体随光环整个淡入淡出，不会忽然出现。
  * 只按实体编号对应，站在落点旁边的其他 NPC 不受影响。只在客户端主线程读写。
  */
 @Mod.EventBusSubscriber(modid = Simukraft.MOD_ID, value = Dist.CLIENT)
 public final class TeleportingBodies {
+    /** 同时最多有这么多个身体逐像素成形或消散。 */
+    static final int DETAILED = 12;
     private static final List<Body> BODIES = new ArrayList<>();
     @Nullable
     private static ClientLevel level;
@@ -41,15 +46,20 @@ public final class TeleportingBodies {
         /** 离开时留在原地的副本；到达时为 null，画的就是 NPC 本身。 */
         @Nullable
         private final CustomEntity left;
+        /** 光所在的位置，用来比较远近。 */
+        final Vec3 at;
+        /** 是否逐像素成形或消散；光开始走时定下，中途不变。 */
+        boolean detailed;
         /** 光从下一刻开始走，与同时创建的粒子一致。 */
-        private int age = -1;
+        int age = -1;
         private boolean unreadable;
         @Nullable
         private DissolvingSkin skin;
 
-        private Body(int npcId, @Nullable CustomEntity left) {
+        Body(int npcId, @Nullable CustomEntity left, Vec3 at) {
             this.npcId = npcId;
             this.left = left;
+            this.at = at;
         }
 
         boolean arriving() {
@@ -67,9 +77,12 @@ public final class TeleportingBodies {
             return arriving() ? front : 1.0F - front;
         }
 
-        /** 按当前进度更新贴图；读不到皮肤时返回 null。 */
+        /** 按当前进度更新贴图；不仔细画或读不到皮肤时返回 null，由身体整个淡入淡出代替。 */
         @Nullable
         DissolvingSkin skin(ResourceLocation original, float partial) {
+            if (!this.detailed) {
+                return null;
+            }
             if (this.skin == null && !this.unreadable) {
                 this.skin = DissolvingSkin.of(original);
                 this.unreadable = this.skin == null;
@@ -97,10 +110,10 @@ public final class TeleportingBodies {
         follow(mc.level);
         if (packet.kind() == TeleportLightPacket.ARRIVE) {
             forget(packet.npcId(), true);
-            BODIES.add(new Body(packet.npcId(), null));
+            BODIES.add(new Body(packet.npcId(), null, packet.at()));
         } else if (packet.kind() == TeleportLightPacket.DEPART && mc.level.getEntity(packet.npcId()) instanceof CustomEntity npc && !npc.isInvisible()) {
             forget(packet.npcId(), false);
-            BODIES.add(new Body(packet.npcId(), copy(npc, packet.at())));
+            BODIES.add(new Body(packet.npcId(), copy(npc, packet.at()), packet.at()));
         }
         TeleportLightParticle.spawn(mc, packet);
     }
@@ -144,6 +157,14 @@ public final class TeleportingBodies {
         return copy;
     }
 
+    /** 光刚开始走的身体里，离镜头近的先占空着的名额。此时身体还没有变化，定下后不再换，所以画面上看不到切换。 */
+    static void choose(List<Body> bodies, Vec3 eye, int limit) {
+        long taken = bodies.stream().filter(body -> body.detailed).count();
+        bodies.stream().filter(body -> body.age == 0 && !body.detailed)
+                .sorted(Comparator.comparingDouble(body -> body.at.distanceToSqr(eye)))
+                .limit(Math.max(0L, limit - taken)).toList().forEach(body -> body.detailed = true);
+    }
+
     /** 换了世界就全部丢弃。 */
     private static void follow(@Nullable ClientLevel now) {
         if (level != now) {
@@ -167,6 +188,11 @@ public final class TeleportingBodies {
             }
             return done;
         });
+        if (BODIES.isEmpty()) {
+            DissolvingSkin.forget();
+        } else {
+            choose(BODIES, mc.gameRenderer.getMainCamera().getPosition(), EffectComfort.quality(mc) > 0 ? DETAILED : 0);
+        }
     }
 
     /** 离开时留下的副本不在世界里，跟在其他实体之后画。 */

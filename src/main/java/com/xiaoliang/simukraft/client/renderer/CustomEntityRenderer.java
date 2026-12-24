@@ -1,6 +1,7 @@
 package com.xiaoliang.simukraft.client.renderer;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.xiaoliang.simukraft.client.ModModelLayers;
 import com.xiaoliang.simukraft.client.model.CustomEntityModel;
 import com.xiaoliang.simukraft.entity.CustomEntity;
@@ -19,6 +20,7 @@ import net.minecraft.client.renderer.entity.layers.RenderLayer;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraftforge.client.model.pipeline.VertexConsumerWrapper;
 import org.joml.Matrix4f;
 
 import javax.annotation.Nonnull;
@@ -33,6 +35,23 @@ public class CustomEntityRenderer extends MobRenderer<CustomEntity, CustomEntity
     @Nullable
     private DissolvingSkin dissolving;
     private float shown = 1.0F;
+    /** 身体整个淡入淡出，而不是逐像素成形。 */
+    private boolean fading;
+
+    /** 把画上去的一切按同一比例变透明。 */
+    private static final class Faded extends VertexConsumerWrapper {
+        private final float alpha;
+
+        private Faded(VertexConsumer parent, float alpha) {
+            super(parent);
+            this.alpha = alpha;
+        }
+
+        @Override
+        public VertexConsumer color(int red, int green, int blue, int alpha) {
+            return super.color(red, green, blue, Math.round(alpha * this.alpha));
+        }
+    }
 
     public CustomEntityRenderer(EntityRendererProvider.Context context) {
         // : 初始化时创建两种模型
@@ -105,10 +124,14 @@ public class CustomEntityRenderer extends MobRenderer<CustomEntity, CustomEntity
                 return;
             }
             this.dissolving = body.skin(getTextureLocation(entity), partialTicks);
+            this.fading = this.dissolving == null && this.shown < 1.0F;
+            float alpha = this.shown;
+            MultiBufferSource out = this.fading ? type -> new Faded(buffer.getBuffer(type), alpha) : buffer;
             // 光就贴着身体，夜里也照得见。
             int lit = Math.round(12.0F * (1.0F - Math.abs(2.0F * this.shown - 1.0F)));
-            super.render(entity, entityYaw, partialTicks, poseStack, buffer, LightTexture.pack(Math.max(LightTexture.block(packedLight), lit), LightTexture.sky(packedLight)));
+            super.render(entity, entityYaw, partialTicks, poseStack, out, LightTexture.pack(Math.max(LightTexture.block(packedLight), lit), LightTexture.sky(packedLight)));
             this.dissolving = null;
+            this.fading = false;
             this.shown = 1.0F;
             return;
         }
@@ -134,6 +157,12 @@ public class CustomEntityRenderer extends MobRenderer<CustomEntity, CustomEntity
         } else {
             return SkinManager.getTextureResourceLocation(SkinManager.getDefaultSkinPath(Gender.MALE));
         }
+    }
+
+    @Nullable
+    @Override
+    protected RenderType getRenderType(@Nonnull CustomEntity entity, boolean visible, boolean ghost, boolean glowing) {
+        return this.fading ? RenderType.entityTranslucent(getTextureLocation(entity)) : super.getRenderType(entity, visible, ghost, glowing);
     }
 
     @Override

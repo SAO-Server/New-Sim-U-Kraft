@@ -1,5 +1,6 @@
 package com.xiaoliang.simukraft.client.particle;
 
+import net.minecraft.client.ParticleStatus;
 import org.junit.jupiter.api.Test;
 
 import java.nio.file.Files;
@@ -43,5 +44,15 @@ class TeleportLightParticleTest {
         Path assets = Path.of("src/main/resources/assets/simukraft");
         assertTrue(Files.exists(assets.resolve("textures/effect/teleport_light.png")));
         assertFalse(Files.exists(assets.resolve("particles/teleport.json")), "A particle definition needs a registry entry, which keeps older clients out");
+    }
+
+    @Test
+    void fewerMotesWithFewerParticlesOrLowerQuality() {
+        assertEquals(16, TeleportLightParticle.motes(16, ParticleStatus.ALL, 2));
+        assertEquals(8, TeleportLightParticle.motes(16, ParticleStatus.DECREASED, 2));
+        assertEquals(8, TeleportLightParticle.motes(16, ParticleStatus.ALL, 1));
+        assertEquals(1, TeleportLightParticle.motes(1, ParticleStatus.ALL, 1));
+        assertEquals(0, TeleportLightParticle.motes(16, ParticleStatus.ALL, 0));
+        assertEquals(0, TeleportLightParticle.motes(16, ParticleStatus.MINIMAL, 2));
     }
 }

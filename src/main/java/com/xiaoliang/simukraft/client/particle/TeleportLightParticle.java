@@ -8,6 +8,7 @@ import com.mojang.blaze3d.vertex.Tesselator;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import com.xiaoliang.simukraft.Simukraft;
+import com.xiaoliang.simukraft.client.EffectComfort;
 import com.xiaoliang.simukraft.network.TeleportLightPacket;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
@@ -68,7 +69,7 @@ public class TeleportLightParticle extends Particle {
     private final float girth;
     private final long seed;
     private final float turn;
-    /** 闪光强度；玩家在无障碍选项里关闭闪光时明显减弱。 */
+    /** 闪光强度；玩家在无障碍选项或整合包设置里关闭闪光时明显减弱。 */
     private final float flash;
 
     protected TeleportLightParticle(ClientLevel level, TeleportLightPacket packet, int motes, boolean calm) {
@@ -88,17 +89,21 @@ public class TeleportLightParticle extends Particle {
         this.flash = calm ? 0.3F : 1.0F;
     }
 
-    /** 按玩家的粒子数量设置决定光点多少；光环和光带交代传送本身，始终显示。 */
+    /** 按玩家的粒子数量和特效质量决定光点多少；光环和光带交代传送本身，始终显示。 */
     public static void spawn(Minecraft mc, TeleportLightPacket packet) {
         boolean loose = packet.kind() == TeleportLightPacket.GATHER || packet.kind() == TeleportLightPacket.LINGER;
-        int motes = loose ? Mth.clamp(packet.motes(), 1, MOTES) : MOTES;
-        ParticleStatus amount = mc.options.particles().get();
-        if (amount != ParticleStatus.ALL) {
-            motes = amount == ParticleStatus.MINIMAL ? 0 : (motes + 1) / 2;
-        }
+        int motes = motes(loose ? Mth.clamp(packet.motes(), 1, MOTES) : MOTES, mc.options.particles().get(), EffectComfort.quality(mc));
         if (mc.level != null && (!loose || motes > 0)) {
-            mc.particleEngine.add(new TeleportLightParticle(mc.level, packet, motes, mc.options.hideLightningFlash().get()));
+            mc.particleEngine.add(new TeleportLightParticle(mc.level, packet, motes, EffectComfort.calm(mc)));
         }
+    }
+
+    /** 粒子设为“减少”或特效质量为 1 时减半，设为“最少”或质量为 0 时不要光点。 */
+    static int motes(int full, ParticleStatus amount, int quality) {
+        if (amount == ParticleStatus.MINIMAL || quality <= 0) {
+            return 0;
+        }
+        return amount == ParticleStatus.ALL && quality > 1 ? full : (full + 1) / 2;
     }
 
     /** 光环升到身体的哪个高度，0 到 1；身体的成形与消散用同一个数，两者始终对齐。 */
