@@ -38,6 +38,31 @@ class BuildingBoundsRendererTest {
     }
 
     @Test
+    void cornersSitAtTheEndOfTheirEdge() {
+        for (boolean alongV : new boolean[] {true, false}) {
+            for (boolean far : new boolean[] {true, false}) {
+                for (boolean end : new boolean[] {true, false}) {
+                    double[][] arm = BuildingBoundsRenderer.bracket(alongV, far, end, 0.1, 0.42);
+                    int along = alongV ? 1 : 0;
+                    double first = Math.min(arm[0][along], arm[1][along]);
+                    double last = Math.max(arm[0][along], arm[1][along]);
+                    assertEquals(end ? 1.0 : 0.0, end ? last : first, 1.0E-9, "The arm starts in the corner");
+                    assertEquals(0.42, last - first, 1.0E-9);
+                    assertEquals(far ? 1.0 : 0.0, arm[0][1 - along], 1.0E-9);
+                }
+            }
+        }
+    }
+
+    @Test
+    void outlineKeepsItsWeightFromAfar() {
+        double close = BuildingBoundsRenderer.edgeWidth(2.0);
+        assertEquals(close, BuildingBoundsRenderer.edgeWidth(6.0), 1.0E-9);
+        assertTrue(BuildingBoundsRenderer.edgeWidth(40.0) > close * 2.0);
+        assertEquals(BuildingBoundsRenderer.edgeWidth(200.0), BuildingBoundsRenderer.edgeWidth(400.0), 1.0E-9);
+    }
+
+    @Test
     void scanStartsBelowAndLeavesAGapBetweenPasses() {
         double lowest = 64.0;
         double highest = 70.0;

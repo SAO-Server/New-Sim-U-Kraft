@@ -53,14 +53,28 @@ public class BuildingBoundsRenderer {
     private static final int COLOR_INTRUSION_AIR = 0x60FFFF00;   // 黄色（侵入空气）
     private static final int COLOR_INTRUSION_BLOCK = 0x60FF0000; // 红色（侵入方块）
     private static final int COLOR_INTRUSION_SAME = 0x60FF8000;  // 橙色（同种类方块）
-    // 斜纹：不靠颜色也能分辨。方块冲突为交叉斜纹，同种方块为单向斜纹，侵入空气不加纹理
+    // 纹理：不靠颜色也能分辨。方块冲突为交叉斜纹，同种方块为单向斜纹，侵入空气为逐格的细网格
     private static final int COLOR_HATCH_BLOCK = 0xB0FF4A44;
     private static final int COLOR_HATCH_SAME = 0xA0FFA238;
-    // 表面只铺很淡的一层，冲突范围靠发亮的边缘交代；方块本身的样子仍然看得清
-    private static final float FILL_ALPHA = 0.20f;
-    private static final float EDGE_ALPHA = 0.95f;
-    private static final double EDGE_WIDTH = 0.045;
-    private static final double GLOW_WIDTH = 0.30;
+    // 表面只铺很淡的一层，冲突范围靠边缘的亮线和拐角交代；方块本身的样子仍然看得清
+    private static final float FILL_ALPHA = 0.16f;
+    private static final float FILL_ALPHA_AIR = 0.07f;
+    private static final float GRID_ALPHA = 0.30f;
+    private static final double GRID_WIDTH = 0.018;
+    private static final float EDGE_ALPHA = 1.0f;
+    /** 边线宽度随距离略微加粗，远处也不会细到断开；取整个区域离镜头最近处的距离，线宽处处一致。 */
+    private static final double EDGE_WIDTH = 0.040;
+    private static final double EDGE_WIDTH_PER_BLOCK = 0.0030;
+    private static final double EDGE_WIDTH_MAX = 0.16;
+    /** 亮线内侧的一圈深色，天空和雪地前也能看清亮线。 */
+    private static final float RIM_ALPHA = 0.60f;
+    private static final double RIM = 1.6;
+    private static final double GLOW_WIDTH = 0.16;
+    /** 拐角处加粗的一段：沿两条边各伸出这么长，宽度为边线的几倍。 */
+    private static final double CORNER_LENGTH = 0.42;
+    private static final double CORNER_WIDTH = 2.2;
+    /** 背向镜头的面只留淡淡的轮廓，前后不会混在一起。 */
+    private static final float FAR_SIDE = 0.38f;
     /** 一道光自下而上扫过冲突区域：每秒上升的格数、尾迹长度和两次之间的停顿（格）。 */
     private static final double SCAN_SPEED = 3.2;
     private static final double SCAN_TAIL = 1.1;
@@ -76,7 +90,11 @@ public class BuildingBoundsRenderer {
     };
     // 覆盖面和线框略微外扩，避免与方块表面深度相同而闪烁
     private static final double OVERLAY_INFLATE = 0.004;
-    private static final float OUTLINE_WIDTH = 2.5f;
+    private static final float OUTLINE_WIDTH = 2.0f;
+    private static final float OUTLINE_ALPHA = 0.70f;
+    /** 建筑界限框的拐角：每条边两端各加粗一段，长度不超过这么多格，也不超过边长的四分之一。 */
+    private static final float OUTLINE_CORNER_WIDTH = 4.5f;
+    private static final double OUTLINE_CORNER_LENGTH = 1.5;
     private static final double[][][] HATCH_STRIPES = hatchStripes(2, 0.13);
 
     // 预览侵入检测开关（仅放置者可见）
@@ -404,31 +422,39 @@ public class BuildingBoundsRenderer {
         Matrix4f matrix = poseStack.last().pose();
         double lowest = Double.MAX_VALUE;
         double highest = -Double.MAX_VALUE;
+        double nearest = Double.MAX_VALUE;
         for (BlockPos pos : intrusions.keySet()) {
             lowest = Math.min(lowest, pos.getY());
             highest = Math.max(highest, pos.getY() + 1);
+            nearest = Math.min(nearest, pos.distToCenterSqr(cameraPos));
         }
         double scan = scanHeight(lowest, highest, Util.getMillis() / 1000.0);
+        double line = edgeWidth(Math.sqrt(nearest));
         for (Map.Entry<BlockPos, Integer> entry : intrusions.entrySet()) {
+            float fill = entry.getValue() == COLOR_INTRUSION_AIR ? FILL_ALPHA_AIR : FILL_ALPHA;
             for (Direction side : Direction.values()) {
                 if (exposed(intrusions, entry.getKey(), side, entry.getValue())) {
-                    addFace(buffer, matrix, cameraPos, entry.getKey(), side, fade(entry.getValue(), FILL_ALPHA));
+                    addFace(buffer, matrix, cameraPos, entry.getKey(), side, fade(entry.getValue(), fill));
                 }
             }
         }
-        // 斜纹、扫描光和边缘排在所有底色之后，混合顺序才固定。
-        for (Map.Entry<BlockPos, Integer> entry : intrusions.entrySet()) {
-            int fill = entry.getValue();
-            for (Direction side : Direction.values()) {
-                if (!exposed(intrusions, entry.getKey(), side, fill)) continue;
-                if (fill == COLOR_INTRUSION_BLOCK) {
-                    addHatching(buffer, matrix, cameraPos, entry.getKey(), side, false, COLOR_HATCH_BLOCK);
-                    addHatching(buffer, matrix, cameraPos, entry.getKey(), side, true, COLOR_HATCH_BLOCK);
-                } else if (fill == COLOR_INTRUSION_SAME) {
-                    addHatching(buffer, matrix, cameraPos, entry.getKey(), side, false, COLOR_HATCH_SAME);
+        // 纹理、扫描光和边缘排在所有底色之后，混合顺序才固定；背向镜头的面先画。
+        for (boolean facing : new boolean[] {false, true}) {
+            float strength = facing ? 1.0f : FAR_SIDE;
+            for (Map.Entry<BlockPos, Integer> entry : intrusions.entrySet()) {
+                BlockPos pos = entry.getKey();
+                int fill = entry.getValue();
+                for (Direction side : Direction.values()) {
+                    if (facing != faces(cameraPos, pos, side) || !exposed(intrusions, pos, side, fill)) continue;
+                    if (fill == COLOR_INTRUSION_BLOCK) {
+                        addHatching(buffer, matrix, cameraPos, pos, side, false, COLOR_HATCH_BLOCK);
+                        addHatching(buffer, matrix, cameraPos, pos, side, true, COLOR_HATCH_BLOCK);
+                    } else if (fill == COLOR_INTRUSION_SAME) {
+                        addHatching(buffer, matrix, cameraPos, pos, side, false, COLOR_HATCH_SAME);
+                    }
+                    addScan(buffer, matrix, cameraPos, pos, side, fill, scan, strength);
+                    addEdges(buffer, matrix, cameraPos, intrusions, pos, side, fill, line, strength);
                 }
-                addScan(buffer, matrix, cameraPos, entry.getKey(), side, fill, scan);
-                addEdges(buffer, matrix, cameraPos, intrusions, entry.getKey(), side, fill);
             }
         }
         tesselator.end();
@@ -457,6 +483,15 @@ public class BuildingBoundsRenderer {
         return result;
     }
 
+    /** 衬在亮线内侧的深色，同一色相。 */
+    static int darker(int color) {
+        int result = 0;
+        for (int shift = 16; shift >= 0; shift -= 8) {
+            result |= Math.round((color >> shift & 0xFF) * 0.30f) << shift;
+        }
+        return result;
+    }
+
     /** 扫描光此刻的高度；扫完整个区域后停顿一会儿再从底部开始。 */
     static double scanHeight(double lowest, double highest, double seconds) {
         double travel = highest - lowest + SCAN_TAIL + SCAN_PAUSE;
@@ -464,20 +499,72 @@ public class BuildingBoundsRenderer {
         return lowest + moved;
     }
 
-    /** 冲突区域的轮廓：只在这一片面的外沿描边，外侧一条细亮线，内侧一层向里淡出的光。 */
-    private static void addEdges(BufferBuilder buffer, Matrix4f matrix, Vec3 cameraPos, Map<BlockPos, Integer> intrusions, BlockPos pos, Direction side, int color) {
+    /** 边线此刻的宽度（格）；distance 为镜头到冲突区域的距离。 */
+    static double edgeWidth(double distance) {
+        return Math.max(EDGE_WIDTH, Math.min(EDGE_WIDTH_MAX, distance * EDGE_WIDTH_PER_BLOCK));
+    }
+
+    /** 这个面是否朝向镜头。 */
+    private static boolean faces(Vec3 cameraPos, BlockPos pos, Direction side) {
+        double plane = side.getAxisDirection() == Direction.AxisDirection.POSITIVE ? 1.0 : 0.0;
+        return switch (side.getAxis()) {
+            case X -> (cameraPos.x - pos.getX() - plane) * side.getStepX() > 0.0;
+            case Y -> (cameraPos.y - pos.getY() - plane) * side.getStepY() > 0.0;
+            case Z -> (cameraPos.z - pos.getZ() - plane) * side.getStepZ() > 0.0;
+        };
+    }
+
+    /**
+     * 冲突区域的轮廓：只在这一片面的外沿描边，一条细而亮的实线，内侧衬一圈深色和一点向里淡出的光；
+     * 两条边相交的拐角加粗。同一片面内部的格线，只有侵入空气时画成很淡的细网格。
+     */
+    private static void addEdges(BufferBuilder buffer, Matrix4f matrix, Vec3 cameraPos, Map<BlockPos, Integer> intrusions, BlockPos pos, Direction side, int color, double line, float strength) {
         int bright = brighter(color);
+        int dark = darker(color);
+        boolean[] outline = new boolean[4];
         for (int edge = 0; edge < 4; edge++) {
-            boolean alongV = edge < 2;
             boolean far = edge % 2 == 1;
-            Direction toward = Direction.fromAxisAndDirection(planeAxis(side, alongV), far ? Direction.AxisDirection.POSITIVE : Direction.AxisDirection.NEGATIVE);
+            Direction toward = Direction.fromAxisAndDirection(planeAxis(side, edge < 2), far ? Direction.AxisDirection.POSITIVE : Direction.AxisDirection.NEGATIVE);
             BlockPos beside = pos.relative(toward);
             Integer other = intrusions.get(beside);
             // 旁边是同一片面的延续时不描边；旁边凸出来一块则仍然是一条折线。
-            if (other != null && other == color && exposed(intrusions, beside, side, color)) continue;
-            addQuad(buffer, matrix, cameraPos, pos, side, OVERLAY_INFLATE * 3.0, fade(bright, 0.42f), fade(bright, 0.0f), strip(alongV, far, 0.0, GLOW_WIDTH));
-            addQuad(buffer, matrix, cameraPos, pos, side, OVERLAY_INFLATE * 4.0, fade(bright, EDGE_ALPHA), fade(bright, EDGE_ALPHA), strip(alongV, far, 0.0, EDGE_WIDTH));
+            outline[edge] = other == null || other != color || !exposed(intrusions, beside, side, color);
+            if (outline[edge]) {
+                addQuad(buffer, matrix, cameraPos, pos, side, OVERLAY_INFLATE * 3.0, fade(bright, 0.30f * strength), fade(bright, 0.0f), strip(edge < 2, far, line * RIM, line * RIM + GLOW_WIDTH));
+                addQuad(buffer, matrix, cameraPos, pos, side, OVERLAY_INFLATE * 3.0, fade(dark, RIM_ALPHA * strength), fade(dark, RIM_ALPHA * strength), strip(edge < 2, far, line, line * RIM));
+            } else if (color == COLOR_INTRUSION_AIR) {
+                addQuad(buffer, matrix, cameraPos, pos, side, OVERLAY_INFLATE * 2.0, fade(bright, GRID_ALPHA * strength), fade(bright, GRID_ALPHA * strength), strip(edge < 2, far, 0.0, Math.max(GRID_WIDTH, line * 0.4)));
+            }
         }
+        for (int edge = 0; edge < 4; edge++) {
+            if (outline[edge]) {
+                addQuad(buffer, matrix, cameraPos, pos, side, OVERLAY_INFLATE * 4.0, fade(bright, EDGE_ALPHA * strength), fade(bright, EDGE_ALPHA * strength), strip(edge < 2, edge % 2 == 1, 0.0, line));
+            }
+        }
+        int corner = fade(brighter(bright), EDGE_ALPHA * strength);
+        int behind = fade(dark, RIM_ALPHA * strength);
+        double wide = line * CORNER_WIDTH;
+        double rim = line * (RIM - 1.0);
+        for (int first = 0; first < 2; first++) {
+            for (int second = 2; second < 4; second++) {
+                if (outline[first] && outline[second]) {
+                    addQuad(buffer, matrix, cameraPos, pos, side, OVERLAY_INFLATE * 5.0, behind, bracket(true, first == 1, second == 3, wide + rim, CORNER_LENGTH + rim));
+                    addQuad(buffer, matrix, cameraPos, pos, side, OVERLAY_INFLATE * 5.0, behind, bracket(false, second == 3, first == 1, wide + rim, CORNER_LENGTH + rim));
+                    addQuad(buffer, matrix, cameraPos, pos, side, OVERLAY_INFLATE * 6.0, corner, bracket(true, first == 1, second == 3, wide, CORNER_LENGTH));
+                    addQuad(buffer, matrix, cameraPos, pos, side, OVERLAY_INFLATE * 6.0, corner, bracket(false, second == 3, first == 1, wide, CORNER_LENGTH));
+                }
+            }
+        }
+    }
+
+    /** 拐角的一臂：贴着 (alongV, far) 这条边，从 end 指定的一端伸出 length。 */
+    static double[][] bracket(boolean alongV, boolean far, boolean end, double width, double length) {
+        double[][] corners = strip(alongV, far, 0.0, width);
+        int along = alongV ? 1 : 0;
+        for (double[] corner : corners) {
+            corner[along] = end ? 1.0 - (1.0 - corner[along]) * length : corner[along] * length;
+        }
+        return corners;
     }
 
     /** 面内坐标 u（alongV 为 true 时要跨过的方向）和 v 各对应哪条世界轴，与 {@link #addQuad} 一致。 */
@@ -498,13 +585,13 @@ public class BuildingBoundsRenderer {
     }
 
     /** 一道光从下往上扫过侧面，身后拖一段渐隐的尾迹；经过顶面时整面亮一下。 */
-    private static void addScan(BufferBuilder buffer, Matrix4f matrix, Vec3 cameraPos, BlockPos pos, Direction side, int color, double scan) {
+    private static void addScan(BufferBuilder buffer, Matrix4f matrix, Vec3 cameraPos, BlockPos pos, Direction side, int color, double scan, float strength) {
         int bright = brighter(color);
         if (side.getAxis() == Direction.Axis.Y) {
             double height = pos.getY() + (side == Direction.UP ? 1 : 0);
             double passed = scan - height;
             if (passed >= 0.0 && passed < SCAN_TAIL) {
-                addFace(buffer, matrix, cameraPos, pos, side, fade(bright, 0.34f * (float) (1.0 - passed / SCAN_TAIL)));
+                addFace(buffer, matrix, cameraPos, pos, side, fade(bright, 0.24f * strength * (float) (1.0 - passed / SCAN_TAIL)));
             }
             return;
         }
@@ -515,7 +602,7 @@ public class BuildingBoundsRenderer {
         double[][] corners = vertical ? new double[][] {{top, 0.0}, {top, 1.0}, {bottom, 1.0}, {bottom, 0.0}} : new double[][] {{0.0, top}, {1.0, top}, {1.0, bottom}, {0.0, bottom}};
         float head = (float) (1.0 - (scan - pos.getY() - top) / SCAN_TAIL);
         float tail = (float) (1.0 - (scan - pos.getY() - bottom) / SCAN_TAIL);
-        addQuad(buffer, matrix, cameraPos, pos, side, OVERLAY_INFLATE * 2.5, fade(bright, 0.46f * head * head), fade(bright, 0.46f * tail * tail), corners);
+        addQuad(buffer, matrix, cameraPos, pos, side, OVERLAY_INFLATE * 2.5, fade(bright, 0.34f * strength * head * head), fade(bright, 0.34f * strength * tail * tail), corners);
     }
 
     private static void addFace(BufferBuilder buffer, Matrix4f matrix, Vec3 cameraPos, BlockPos pos, Direction side, int color) {
@@ -582,12 +669,7 @@ public class BuildingBoundsRenderer {
 
         // 使用线条着色器，线宽才会在所有显卡上生效
         RenderSystem.setShader(GameRenderer::getRendertypeLinesShader);
-        RenderSystem.lineWidth(OUTLINE_WIDTH);
         RenderSystem.setShaderColor(1.0f, 1.0f, 1.0f, 1.0f);
-
-        Tesselator tesselator = Tesselator.getInstance();
-        BufferBuilder buffer = tesselator.getBuilder();
-        buffer.begin(VertexFormat.Mode.LINES, DefaultVertexFormat.POSITION_COLOR_NORMAL);
 
         // 提取颜色分量
         float red = ((color >> 16) & 0xFF) / 255.0f;
@@ -605,32 +687,47 @@ public class BuildingBoundsRenderer {
         double maxZ = box.maxZ - cameraPos.z;
 
         PoseStack.Pose matrix = poseStack.last();
+        double[] low = {minX, minY, minZ};
+        double[] high = {maxX, maxY, maxZ};
 
-        // 绘制12条边
-        // 底面4条边
-        drawLine(buffer, matrix, minX, minY, minZ, maxX, minY, minZ, red, green, blue, alpha);
-        drawLine(buffer, matrix, maxX, minY, minZ, maxX, minY, maxZ, red, green, blue, alpha);
-        drawLine(buffer, matrix, maxX, minY, maxZ, minX, minY, maxZ, red, green, blue, alpha);
-        drawLine(buffer, matrix, minX, minY, maxZ, minX, minY, minZ, red, green, blue, alpha);
-
-        // 顶面4条边
-        drawLine(buffer, matrix, minX, maxY, minZ, maxX, maxY, minZ, red, green, blue, alpha);
-        drawLine(buffer, matrix, maxX, maxY, minZ, maxX, maxY, maxZ, red, green, blue, alpha);
-        drawLine(buffer, matrix, maxX, maxY, maxZ, minX, maxY, maxZ, red, green, blue, alpha);
-        drawLine(buffer, matrix, minX, maxY, maxZ, minX, maxY, minZ, red, green, blue, alpha);
-
-        // 垂直4条边
-        drawLine(buffer, matrix, minX, minY, minZ, minX, maxY, minZ, red, green, blue, alpha);
-        drawLine(buffer, matrix, maxX, minY, minZ, maxX, maxY, minZ, red, green, blue, alpha);
-        drawLine(buffer, matrix, maxX, minY, maxZ, maxX, maxY, maxZ, red, green, blue, alpha);
-        drawLine(buffer, matrix, minX, minY, maxZ, minX, maxY, maxZ, red, green, blue, alpha);
-
-        tesselator.end();
+        // 先画完整的细线，再把每条边的两端加粗成拐角
+        RenderSystem.lineWidth(OUTLINE_WIDTH);
+        drawBoxEdges(matrix, low, high, red, green, blue, alpha * OUTLINE_ALPHA, false);
+        RenderSystem.lineWidth(OUTLINE_CORNER_WIDTH);
+        drawBoxEdges(matrix, low, high, red, green, blue, alpha, true);
 
         // 恢复渲染状态
         RenderSystem.lineWidth(1.0f);
         RenderSystem.enableCull();
         RenderSystem.disableBlend();
+    }
+
+    /** 绘制立方体的 12 条边；cornersOnly 为 true 时每条边只画两端。 */
+    private static void drawBoxEdges(PoseStack.Pose pose, double[] low, double[] high, float r, float g, float b, float a, boolean cornersOnly) {
+        Tesselator tesselator = Tesselator.getInstance();
+        BufferBuilder buffer = tesselator.getBuilder();
+        buffer.begin(VertexFormat.Mode.LINES, DefaultVertexFormat.POSITION_COLOR_NORMAL);
+        for (int axis = 0; axis < 3; axis++) {
+            for (int side = 0; side < 4; side++) {
+                double[] from = low.clone();
+                from[(axis + 1) % 3] = (side & 1) == 0 ? low[(axis + 1) % 3] : high[(axis + 1) % 3];
+                from[(axis + 2) % 3] = (side & 2) == 0 ? low[(axis + 2) % 3] : high[(axis + 2) % 3];
+                double[] to = from.clone();
+                to[axis] = high[axis];
+                if (!cornersOnly) {
+                    drawLine(buffer, pose, from[0], from[1], from[2], to[0], to[1], to[2], r, g, b, a);
+                    continue;
+                }
+                double length = Math.min(OUTLINE_CORNER_LENGTH, (high[axis] - low[axis]) * 0.25);
+                double[] near = from.clone();
+                near[axis] += length;
+                double[] far = to.clone();
+                far[axis] -= length;
+                drawLine(buffer, pose, from[0], from[1], from[2], near[0], near[1], near[2], r, g, b, a);
+                drawLine(buffer, pose, to[0], to[1], to[2], far[0], far[1], far[2], r, g, b, a);
+            }
+        }
+        tesselator.end();
     }
 
     /**
