@@ -24,12 +24,14 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
 
+import javax.annotation.Nullable;
 import java.util.Random;
 
 /**
  * NPC 传送时的光，绕着身体而不是盖在身体上：一道光环从脚底升到头顶，身体在它经过的高度成形或消散；
  * 两条光带跟着光环盘旋上升，后半圈被身体挡住，前半圈很细，中间始终看得清是谁。
  * 到达以脚下一闪和推开的地面光环开始；离开以收拢的地面光环开始，以头顶一闪结束。
+ * 一大群人同时传送时，离得远的只留绕身的光环，错开几个 tick 开始；见 {@link #settle}。
  * 只在客户端创建，不注册粒子类型，因此不影响联机时的注册表比对。
  */
 public class TeleportLightParticle extends Particle {
@@ -41,7 +43,7 @@ public class TeleportLightParticle extends Particle {
     private static final int RIBBONS = 2;
     private static final int RIBBON_PARTS = 26;
     private static final int RING_PARTS = 32;
-    private static final double GROUND = 0.02D;
+    static final double GROUND = 0.02D;
     /** 光环最终停在身高的这么多倍处，略高于头顶。 */
     private static final double TOP = 1.12D;
     /** 到达后 NPC 可能马上走开；只要还在这个距离内（格），绕身的光就跟着走。 */
@@ -54,7 +56,7 @@ public class TeleportLightParticle extends Particle {
     // 贴图里各部分的位置（像素，整张 256×256）。前三条横贯整张，沿长度方向可以无限接续。
     private static final float[] RIBBON = {1.0F, 63.0F};
     private static final float[] RING = {65.0F, 95.0F};
-    private static final float[] GROUND_RING = {97.0F, 143.0F};
+    static final float[] GROUND_RING = {97.0F, 143.0F};
     private static final float[] MOTE = {0.5F, 144.5F, 31.5F, 175.5F};
     private static final float[] STAR = {64.5F, 144.5F, 127.5F, 207.5F};
     private static final float[] BACK_LIGHT = {160.5F, 144.5F, 223.5F, 207.5F};
@@ -63,7 +65,11 @@ public class TeleportLightParticle extends Particle {
     private final boolean loose;
     private final boolean arriving;
     private final int npcId;
-    private final int motes;
+    private int motes;
+    /** 是否有地面光环和盘旋的光带；人群里离得远的没有。 */
+    private boolean full = true;
+    /** 还要等多少 tick 才开始，这期间什么也不画。 */
+    private int wait;
     private final float height;
     /** 光环离身体中心的距离（格），刚好绕开手臂。 */
     private final float girth;
@@ -89,12 +95,28 @@ public class TeleportLightParticle extends Particle {
         this.flash = calm ? 0.3F : 1.0F;
     }
 
-    /** 按玩家的粒子数量和特效质量决定光点多少；光环和光带交代传送本身，始终显示。 */
-    public static void spawn(Minecraft mc, TeleportLightPacket packet) {
+    /** 按玩家的粒子数量和特效质量决定光点多少；光环交代传送本身，始终显示。没有可画的就返回 null。 */
+    @Nullable
+    public static TeleportLightParticle spawn(Minecraft mc, TeleportLightPacket packet) {
         boolean loose = packet.kind() == TeleportLightPacket.GATHER || packet.kind() == TeleportLightPacket.LINGER;
         int motes = motes(loose ? Mth.clamp(packet.motes(), 1, MOTES) : MOTES, mc.options.particles().get(), EffectComfort.quality(mc));
-        if (mc.level != null && (!loose || motes > 0)) {
-            mc.particleEngine.add(new TeleportLightParticle(mc.level, packet, motes, EffectComfort.calm(mc)));
+        if (mc.level == null || loose && motes <= 0) {
+            return null;
+        }
+        TeleportLightParticle light = new TeleportLightParticle(mc.level, packet, motes, EffectComfort.calm(mc));
+        mc.particleEngine.add(light);
+        return light;
+    }
+
+    /**
+     * 开始之前定下这道光有多完整、等多少 tick。同一个人的光和身体等同样久，两者仍然对齐。
+     * 必须在第一次画出来之前调用，否则会看到光环忽然消失。
+     */
+    public void settle(boolean full, int wait) {
+        this.full = full;
+        this.wait = wait;
+        if (!full) {
+            this.motes = (this.motes + 2) / 3;
         }
     }
 
@@ -116,7 +138,9 @@ public class TeleportLightParticle extends Particle {
 
     @Override
     public void tick() {
-        if (this.age++ >= this.lifetime) {
+        if (this.wait > 0) {
+            this.wait--;
+        } else if (this.age++ >= this.lifetime) {
             remove();
         }
     }
@@ -127,7 +151,7 @@ public class TeleportLightParticle extends Particle {
         return false;
     }
 
-    private static float out(float t) {
+    static float out(float t) {
         float left = 1.0F - Mth.clamp(t, 0.0F, 1.0F);
         return 1.0F - left * left * left;
     }
@@ -143,6 +167,9 @@ public class TeleportLightParticle extends Particle {
 
     @Override
     public void render(VertexConsumer out, Camera camera, float partial) {
+        if (this.wait > 0) {
+            return;
+        }
         var eye = camera.getPosition();
         double x = this.x - eye.x;
         double y = this.y - eye.y;
@@ -159,7 +186,9 @@ public class TeleportLightParticle extends Particle {
         double bodyX = x + moved.x, bodyY = y + moved.y, bodyZ = z + moved.z;
         double bodyDistance = Math.sqrt(bodyX * bodyX + bodyZ * bodyZ);
         if (!this.loose) {
-            groundRing(out, x, y, z, ticks, near);
+            if (this.full) {
+                groundRing(out, x, y, z, ticks, near);
+            }
             backLight(out, bodyX, bodyY, bodyZ, bodyDistance, ticks, near);
             wrap(out, bodyX, bodyY, bodyZ, bodyDistance, ticks, near, true);
         }
@@ -192,7 +221,7 @@ public class TeleportLightParticle extends Particle {
                     : this.girth * (1.0D - 0.35D * front * front - 0.55D * out(after / 1.5F));
             ring(out, x, y + GROUND + this.height * TOP * front, z, distance, radius, this.height * 0.115D, ringAlpha * near, ticks, behind);
         }
-        for (int i = 0; i < RIBBONS; i++) {
+        for (int i = 0; this.full && i < RIBBONS; i++) {
             ribbon(out, x, y, z, distance, i, ticks, front, after, near, behind);
         }
     }
@@ -366,7 +395,7 @@ public class TeleportLightParticle extends Particle {
         corner(out, x - sideX + upX, y - sideY + upY, z - sideZ + upZ, u0, v0, alpha);
     }
 
-    private static void corner(VertexConsumer out, double x, double y, double z, float u, float v, float alpha) {
+    static void corner(VertexConsumer out, double x, double y, double z, float u, float v, float alpha) {
         // 贴图已预乘透明度，淡出时四个通道一起乘。
         out.vertex(x, y, z).uv(u, v).color(alpha, alpha, alpha, alpha).endVertex();
     }
@@ -380,7 +409,7 @@ public class TeleportLightParticle extends Particle {
      * 预乘混合：亮芯和光晕加亮，深紫色的底遮挡背景，所以夜里发光、白天在雪地和天空前也看得清。
      * 原版粒子着色器会丢掉透明度低于 0.1 的像素，柔和的边缘会变成硬边，所以换用普通贴图着色器。
      */
-    private static final ParticleRenderType LIGHT = new ParticleRenderType() {
+    static final ParticleRenderType LIGHT = new ParticleRenderType() {
         @Override
         public void begin(BufferBuilder buffer, TextureManager textures) {
             RenderSystem.setShader(GameRenderer::getPositionTexColorShader);
