@@ -21,6 +21,10 @@ public class UpdateHandler {
     private boolean hasCheckedOnStartup = false;
     private boolean updateAvailable = false;
 
+    // Third-party Gitee auto-updater (Kafeiqwq/new-sim-version-hub) is disabled by default
+    // for supply-chain security. Releases are distributed via verified modpack/CI channels.
+    public static final boolean AUTO_UPDATE_ENABLED = false;
+
     // Gitee 仓库配置
     private static final String GITEE_OWNER = "Kafeiqwq";             // Gitee用户名
     private static final String GITEE_REPO = "new-sim-version-hub";   // 仓库名
@@ -46,6 +50,12 @@ public class UpdateHandler {
 
         hasCheckedOnStartup = true;
 
+        if (!AUTO_UPDATE_ENABLED) {
+            updateAvailable = false;
+            Simukraft.LOGGER.debug("Third-party auto-update check is disabled.");
+            return;
+        }
+
         // 异步检查更新
         updateChecker.checkForUpdates().thenAccept(updateInfo -> {
             Minecraft.getInstance().execute(() -> {
@@ -66,6 +76,13 @@ public class UpdateHandler {
      * 手动检查更新
      */
     public void checkForUpdates() {
+        if (!AUTO_UPDATE_ENABLED) {
+            updateAvailable = false;
+            UpdateManager.getInstance().reset();
+            Simukraft.LOGGER.debug("Third-party auto-update check is disabled.");
+            return;
+        }
+
         updateChecker.checkForUpdates().thenAccept(updateInfo -> {
             Minecraft.getInstance().execute(() -> {
                 if (updateInfo != null && updateChecker.isNewerVersionAvailable()) {
@@ -85,6 +102,9 @@ public class UpdateHandler {
      */
     @SubscribeEvent
     public void onScreenInit(ScreenEvent.Init.Post event) {
+        if (!AUTO_UPDATE_ENABLED) {
+            return;
+        }
         if (event.getScreen() instanceof TitleScreen) {
             // 启动时检查更新
             if (!hasCheckedOnStartup) {
@@ -98,7 +118,7 @@ public class UpdateHandler {
     }
 
     public boolean isUpdateAvailable() {
-        return updateAvailable;
+        return AUTO_UPDATE_ENABLED && updateAvailable;
     }
 
     public void clearUpdateFlag() {

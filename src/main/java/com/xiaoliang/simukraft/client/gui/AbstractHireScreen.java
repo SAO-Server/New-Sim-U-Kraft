@@ -189,21 +189,8 @@ public abstract class AbstractHireScreen extends AbstractTransitionScreen {
     }
     
     public void refreshNPCList() {
-        // 重新请求NPC列表数据
-        System.out.println("[AbstractHireScreen] 刷新NPC列表");
-        
-        // 如果是空闲NPC雇佣屏幕，重新请求空闲NPC列表
-        if (this.getClass().getSimpleName().contains("Idle")) {
-            com.xiaoliang.simukraft.network.NetworkManager.INSTANCE.sendToServer(
-                new com.xiaoliang.simukraft.network.RequestIdleNPCsPacket()
-            );
-        } else {
-            // 否则重新请求完整NPC列表
-            // NPCListPacket需要参数，我们使用一个空的Map来请求
-            com.xiaoliang.simukraft.network.NetworkManager.INSTANCE.sendToServer(
-                new com.xiaoliang.simukraft.network.NPCListPacket(new java.util.HashMap<>())
-            );
-        }
+        // 重新请求空闲NPC列表数据（NPCListPacket 仅允许 S2C 方向）
+        NetworkManager.INSTANCE.sendToServer(new RequestIdleNPCsPacket());
     }
 
     protected void createNPCButtons() {

@@ -1,10 +1,12 @@
 package com.xiaoliang.simukraft.client.update;
 
+import com.mojang.logging.LogUtils;
 import com.xiaoliang.simukraft.Simukraft;
 import net.minecraft.client.Minecraft;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
 import net.minecraftforge.fml.ModList;
+import org.slf4j.Logger;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
@@ -17,6 +19,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 @OnlyIn(Dist.CLIENT)
 public class UpdateManager {
 
+    private static final Logger LOGGER = LogUtils.getLogger();
     private static UpdateManager INSTANCE;
 
     public enum UpdateState {
@@ -41,6 +44,10 @@ public class UpdateManager {
     private String errorMessage = "";
     private final AtomicBoolean isDownloading = new AtomicBoolean(false);
 
+    // Self-updating JAR download and deletion/replacement is disabled by default
+    // for supply-chain security.
+    public static final boolean SELF_UPDATE_ENABLED = false;
+
     private static final String MODS_FOLDER = "mods";
 
     private UpdateManager() {}
@@ -53,6 +60,10 @@ public class UpdateManager {
     }
 
     public void checkForUpdates(GiteeUpdateChecker checker) {
+        if (!SELF_UPDATE_ENABLED || !UpdateHandler.AUTO_UPDATE_ENABLED) {
+            state = UpdateState.IDLE;
+            return;
+        }
         if (state == UpdateState.CHECKING || state == UpdateState.DOWNLOADING || state == UpdateState.INSTALLING) {
             return;
         }
@@ -74,6 +85,13 @@ public class UpdateManager {
     }
 
     public CompletableFuture<Boolean> downloadUpdate() {
+        if (!SELF_UPDATE_ENABLED) {
+            errorMessage = "Auto-update download is disabled";
+            state = UpdateState.IDLE;
+            LOGGER.warn("Blocked third-party auto-update download attempt.");
+            return CompletableFuture.completedFuture(false);
+        }
+
         if (currentUpdate == null || !currentUpdate.hasDownloadUrl()) {
             return CompletableFuture.completedFuture(false);
         }
@@ -170,6 +188,13 @@ public class UpdateManager {
     }
 
     public boolean installUpdate() {
+        if (!SELF_UPDATE_ENABLED) {
+            errorMessage = "Auto-update installation is disabled";
+            state = UpdateState.IDLE;
+            LOGGER.warn("Blocked third-party auto-update JAR installation/deletion attempt.");
+            return false;
+        }
+
         if (state != UpdateState.DOWNLOAD_COMPLETE) {
             return false;
         }

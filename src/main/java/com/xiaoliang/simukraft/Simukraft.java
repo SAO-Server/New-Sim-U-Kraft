@@ -94,7 +94,6 @@ public class Simukraft {
         MinecraftForge.EVENT_BUS.register(PlayerEvents.class);
         MinecraftForge.EVENT_BUS.register(WorldEvents.class);
         MinecraftForge.EVENT_BUS.addListener(this::onRegisterCommands);
-        MinecraftForge.EVENT_BUS.addListener(this::onEntityJoin);
 
     }
 

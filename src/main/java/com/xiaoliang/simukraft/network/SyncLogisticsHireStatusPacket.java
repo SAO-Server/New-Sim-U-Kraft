@@ -1,6 +1,6 @@
 package com.xiaoliang.simukraft.network;
 
-import com.xiaoliang.simukraft.client.gui.LogisticsBoxData;
+import com.xiaoliang.simukraft.client.network.ClientPacketHandlers;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraftforge.api.distmarker.Dist;
@@ -46,24 +46,12 @@ public class SyncLogisticsHireStatusPacket {
     }
 
     public void handle(Supplier<NetworkEvent.Context> ctx) {
-        ctx.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> this::applyClient));
+        ctx.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(
+                Dist.CLIENT,
+                () -> () -> ClientPacketHandlers.handleSyncLogisticsHireStatus(
+                        serverBoxPos, serverNpcUuid, clientBoxPos, clientNpcUuid
+                )
+        ));
         ctx.get().setPacketHandled(true);
-    }
-
-    private void applyClient() {
-        if (serverBoxPos != null) {
-            if (serverNpcUuid != null) {
-                LogisticsBoxData.setServerBoxHired(serverBoxPos, serverNpcUuid);
-            } else {
-                LogisticsBoxData.clearServerBoxHired(serverBoxPos);
-            }
-        }
-        if (clientBoxPos != null) {
-            if (clientNpcUuid != null) {
-                LogisticsBoxData.setClientBoxHired(clientBoxPos, clientNpcUuid);
-            } else {
-                LogisticsBoxData.clearClientBoxHired(clientBoxPos);
-            }
-        }
     }
 }

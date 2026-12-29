@@ -1,7 +1,9 @@
 package com.xiaoliang.simukraft.network;
 
-import com.xiaoliang.simukraft.client.ClientCityChunkData;
+import com.xiaoliang.simukraft.client.network.ClientPacketHandlers;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.fml.DistExecutor;
 import net.minecraftforge.network.NetworkEvent;
 
 import java.util.HashSet;
@@ -57,16 +59,17 @@ public class BuyChunkResponsePacket {
     }
 
     public static void handle(BuyChunkResponsePacket message, Supplier<NetworkEvent.Context> ctx) {
-        ctx.get().enqueueWork(() -> {
-            // 只在客户端处理
-            if (ctx.get().getDirection().getReceptionSide().isClient()) {
-                // 更新客户端城市区块数据
-                ClientCityChunkData.getInstance().updateCityChunks(message.cityId, message.cityChunks);
-                
-                // 触发购买结果事件
-                BuyChunkResultEvent.INSTANCE.fire(message.success, message.chunkPosLong, message.cost, message.errorMessage);
-            }
-        });
+        ctx.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(
+                Dist.CLIENT,
+                () -> () -> ClientPacketHandlers.handleBuyChunkResponse(
+                        message.success,
+                        message.cityId,
+                        message.cityChunks,
+                        message.errorMessage,
+                        message.chunkPosLong,
+                        message.cost
+                )
+        ));
         ctx.get().setPacketHandled(true);
     }
     

@@ -1,12 +1,9 @@
 package com.xiaoliang.simukraft.network;
 
-import com.xiaoliang.simukraft.client.gui.MaterialRequirementsScreen;
-import net.minecraft.client.Minecraft;
+import com.xiaoliang.simukraft.client.network.ClientPacketHandlers;
 import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
+import net.minecraftforge.fml.DistExecutor;
 import net.minecraftforge.network.NetworkEvent;
 
 import java.util.ArrayList;
@@ -58,53 +55,11 @@ public class MaterialRequirementsResponsePacket {
     }
 
     public static void handle(MaterialRequirementsResponsePacket packet, Supplier<NetworkEvent.Context> ctx) {
-        ctx.get().enqueueWork(() -> {
-            if (ctx.get().getDirection().getReceptionSide().isClient()) {
-                handleClientSide(packet);
-            }
-        });
+        ctx.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(
+                Dist.CLIENT,
+                () -> () -> ClientPacketHandlers.handleMaterialRequirementsResponse(packet.tasks)
+        ));
         ctx.get().setPacketHandled(true);
-    }
-
-    @OnlyIn(Dist.CLIENT)
-    private static void handleClientSide(MaterialRequirementsResponsePacket packet) {
-        Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft.screen instanceof MaterialRequirementsScreen screen) {
-            List<MaterialRequirementsScreen.TaskMaterialInfo> taskInfos = new ArrayList<>();
-            for (TaskMaterialInfo task : packet.tasks) {
-                List<MaterialRequirementsScreen.MaterialInfo> materialInfos = new ArrayList<>();
-                for (MaterialInfo material : task.materials) {
-                    ItemStack itemStack = createItemStackFromBlockId(material.blockId);
-                    // 客户端本地进行中文映射，不使用服务端传来的displayName
-                    String chineseName = com.xiaoliang.simukraft.utils.BlockNameTranslator.getItemName(itemStack);
-                    materialInfos.add(new MaterialRequirementsScreen.MaterialInfo(
-                        itemStack,
-                        chineseName,
-                        material.count
-                    ));
-                }
-                taskInfos.add(new MaterialRequirementsScreen.TaskMaterialInfo(
-                    task.taskName,
-                    task.builderName,
-                    materialInfos
-                ));
-            }
-            screen.setTasks(taskInfos);
-        }
-    }
-
-    @OnlyIn(Dist.CLIENT)
-    private static ItemStack createItemStackFromBlockId(String blockId) {
-        try {
-            net.minecraft.resources.ResourceLocation resourceLocation = new net.minecraft.resources.ResourceLocation(blockId);
-            net.minecraft.world.level.block.Block block = net.minecraftforge.registries.ForgeRegistries.BLOCKS.getValue(resourceLocation);
-            if (block != null && block.asItem() != Items.AIR) {
-                return new ItemStack(block.asItem());
-            }
-        } catch (Exception e) {
-            // 无法创建ItemStack
-        }
-        return new ItemStack(Items.BARRIER);
     }
 
     public static class TaskMaterialInfo {

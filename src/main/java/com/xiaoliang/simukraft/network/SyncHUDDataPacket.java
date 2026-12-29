@@ -1,8 +1,9 @@
 package com.xiaoliang.simukraft.network;
 
-import com.xiaoliang.simukraft.client.ClientSimukraftData;
-import com.xiaoliang.simukraft.world.CityPermissionManager;
+import com.xiaoliang.simukraft.client.network.ClientPacketHandlers;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.fml.DistExecutor;
 import net.minecraftforge.network.NetworkEvent;
 
 import java.util.Objects;
@@ -65,17 +66,18 @@ public class SyncHUDDataPacket {
      */
     public void handle(Supplier<NetworkEvent.Context> contextSupplier) {
         NetworkEvent.Context context = contextSupplier.get();
-        context.enqueueWork(() -> {
-            // 更新客户端缓存
-            ClientSimukraftData.setCurrentDay(currentDay);
-            ClientSimukraftData.setCurrentPopulation(worldPopulation);
-            ClientSimukraftData.setCurrentCityData(cityName, cityFunds, cityPopulation);
-            ClientSimukraftData.setCreativeMode(creativeMode);
-
-            // 更新权限数据
-            CityPermissionManager.PermissionLevel level = CityPermissionManager.PermissionLevel.values()[permissionLevel];
-            ClientSimukraftData.setPlayerPermissionLevel(level);
-        });
+        context.enqueueWork(() -> DistExecutor.unsafeRunWhenOn(
+                Dist.CLIENT,
+                () -> () -> ClientPacketHandlers.handleSyncHUDData(
+                        currentDay,
+                        worldPopulation,
+                        cityName,
+                        cityFunds,
+                        cityPopulation,
+                        permissionLevel,
+                        creativeMode
+                )
+        ));
         context.setPacketHandled(true);
     }
 }

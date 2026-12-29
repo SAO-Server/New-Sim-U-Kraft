@@ -1,7 +1,10 @@
 package com.xiaoliang.simukraft.network;
 
+import com.xiaoliang.simukraft.client.network.ClientPacketHandlers;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.fml.DistExecutor;
 import net.minecraftforge.network.NetworkEvent;
 
 import java.util.Objects;
@@ -60,71 +63,12 @@ public class SyncWorkBlockHireStatusPacket {
     }
 
     public void handle(Supplier<NetworkEvent.Context> ctx) {
-        ctx.get().enqueueWork(() -> {
-            net.minecraft.client.Minecraft minecraft = net.minecraft.client.Minecraft.getInstance();
-            if (minecraft.level == null) return;
-
-            // 根据工作方块类型更新对应的客户端数据
-            switch (workBlockType) {
-                case "commercial":
-                    if (employeeUuid != null) {
-                        com.xiaoliang.simukraft.client.gui.CommercialClientData.setHiredEmployee(workBlockPos, employeeUuid, jobType, buildingFileName);
-                    } else {
-                        com.xiaoliang.simukraft.client.gui.CommercialClientData.clearHiredEmployee(workBlockPos);
-                    }
-                    // 设置建筑文件名（即使未雇佣也需要）
-                    if (buildingFileName != null && !buildingFileName.isEmpty()) {
-                        com.xiaoliang.simukraft.client.gui.CommercialClientData.setBuildingFileName(workBlockPos, buildingFileName);
-                    }
-                    // 设置职业类型（即使未雇佣也需要，用于正确显示雇佣按钮）
-                    if (jobType != null && !jobType.isEmpty() && !"worker".equals(jobType)) {
-                        com.xiaoliang.simukraft.client.gui.CommercialClientData.setJobType(workBlockPos, jobType);
-                    }
-                    if (minecraft.screen instanceof com.xiaoliang.simukraft.client.gui.CommercialControlBoxScreen screen) {
-                        if (screen.getControlBoxPos().equals(workBlockPos)) {
-                            screen.refreshButtonStates();
-                        }
-                    }
-                    break;
-
-                case "industrial":
-                    if (employeeUuid != null) {
-                        com.xiaoliang.simukraft.client.gui.IndustrialClientData.setHiredEmployee(workBlockPos, employeeUuid, jobType, buildingFileName);
-                    } else {
-                        com.xiaoliang.simukraft.client.gui.IndustrialClientData.clearHiredEmployee(workBlockPos);
-                    }
-                    // 设置建筑文件名（即使未雇佣也需要）
-                    if (buildingFileName != null && !buildingFileName.isEmpty()) {
-                        com.xiaoliang.simukraft.client.gui.IndustrialClientData.setBuildingFileName(workBlockPos, buildingFileName);
-                    }
-                    if (minecraft.screen instanceof com.xiaoliang.simukraft.client.gui.IndustrialControlBoxLDLibScreen screen) {
-                        if (screen.getControlBoxPos().equals(workBlockPos)) {
-                            screen.refreshButtonStates();
-                        }
-                    }
-                    break;
-
-                case "other":
-                case "other_control_box":
-                    if (employeeUuid != null) {
-                        com.xiaoliang.simukraft.client.gui.OtherControlBoxClientData.setHiredDoctor(workBlockPos, employeeUuid);
-                    } else {
-                        com.xiaoliang.simukraft.client.gui.OtherControlBoxClientData.clearHiredDoctor(workBlockPos);
-                    }
-                    if (buildingFileName != null && !buildingFileName.isEmpty()) {
-                        com.xiaoliang.simukraft.client.gui.OtherControlBoxClientData.setBuildingFileName(workBlockPos, buildingFileName);
-                    }
-                    if (minecraft.screen instanceof com.xiaoliang.simukraft.client.gui.OtherControlBoxScreen screen) {
-                        if (screen.getControlBoxPos().equals(workBlockPos)) {
-                            screen.refreshButtonStates();
-                        }
-                    }
-                    break;
-
-                default:
-                    return;
-            }
-        });
+        ctx.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(
+                Dist.CLIENT,
+                () -> () -> ClientPacketHandlers.handleSyncWorkBlockHireStatus(
+                        workBlockPos, workBlockType, employeeUuid, jobType, buildingFileName
+                )
+        ));
         ctx.get().setPacketHandled(true);
     }
 }

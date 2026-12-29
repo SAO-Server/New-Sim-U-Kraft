@@ -1,9 +1,10 @@
 package com.xiaoliang.simukraft.network;
 
-import com.xiaoliang.simukraft.client.gui.EmployeeInfoScreen;
-import net.minecraft.client.Minecraft;
+import com.xiaoliang.simukraft.client.network.ClientPacketHandlers;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.core.BlockPos;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.fml.DistExecutor;
 import net.minecraftforge.network.NetworkEvent;
 
 import java.util.*;
@@ -53,13 +54,10 @@ public class EmployeeListResponsePacket {
     }
 
     public void handle(Supplier<NetworkEvent.Context> ctx) {
-        ctx.get().enqueueWork(() -> {
-            // 在客户端更新EmployeeInfoScreen的数据
-            Minecraft minecraft = Minecraft.getInstance();
-            if (minecraft.screen instanceof EmployeeInfoScreen screen) {
-                screen.updateEmployeeData(employees);
-            }
-        });
+        ctx.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(
+                Dist.CLIENT,
+                () -> () -> ClientPacketHandlers.handleEmployeeListResponse(employees)
+        ));
         ctx.get().setPacketHandled(true);
     }
 

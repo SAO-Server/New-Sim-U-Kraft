@@ -1,11 +1,9 @@
 package com.xiaoliang.simukraft.network;
 
-import com.xiaoliang.simukraft.Simukraft;
-import com.xiaoliang.simukraft.client.gui.guidebook.GuideBookLoader;
-import net.minecraft.client.Minecraft;
+import com.xiaoliang.simukraft.client.network.ClientPacketHandlers;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
+import net.minecraftforge.fml.DistExecutor;
 import net.minecraftforge.network.NetworkEvent;
 
 import java.util.function.Supplier;
@@ -29,24 +27,10 @@ public class ReloadGuideBookPacket {
     }
 
     public void handle(Supplier<NetworkEvent.Context> ctx) {
-        ctx.get().enqueueWork(() -> {
-            if (ctx.get().getDirection().getReceptionSide().isClient()) {
-                handleClient();
-            }
-        });
+        ctx.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(
+                Dist.CLIENT,
+                () -> ClientPacketHandlers::handleReloadGuideBook
+        ));
         ctx.get().setPacketHandled(true);
-    }
-
-    @OnlyIn(Dist.CLIENT)
-    private void handleClient() {
-        try {
-            Minecraft minecraft = Minecraft.getInstance();
-            if (minecraft.getResourceManager() != null) {
-                int pages = GuideBookLoader.reload(minecraft.getResourceManager());
-                Simukraft.LOGGER.info("[ReloadGuideBookPacket] 客户端指南书已热重载，共 {} 页", pages);
-            }
-        } catch (Exception e) {
-            Simukraft.LOGGER.error("[ReloadGuideBookPacket] 客户端重载指南书失败", e);
-        }
     }
 }

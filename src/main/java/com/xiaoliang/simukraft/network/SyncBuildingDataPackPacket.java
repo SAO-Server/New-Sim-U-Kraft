@@ -1,7 +1,7 @@
 package com.xiaoliang.simukraft.network;
 
 import com.xiaoliang.simukraft.building.BuildingDataPack;
-import net.minecraft.client.Minecraft;
+import com.xiaoliang.simukraft.client.network.ClientPacketHandlers;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.fml.DistExecutor;
@@ -24,13 +24,10 @@ public record SyncBuildingDataPackPacket(byte[] payload) {
     // 单人游戏的客户端已与整合服务器共享配置。
     public void handle(Supplier<NetworkEvent.Context> supplier) {
         NetworkEvent.Context context = supplier.get();
-        context.enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> this::applyClient));
+        context.enqueueWork(() -> DistExecutor.unsafeRunWhenOn(
+                Dist.CLIENT,
+                () -> () -> ClientPacketHandlers.handleSyncBuildingDataPack(payload)
+        ));
         context.setPacketHandled(true);
-    }
-
-    private void applyClient() {
-        if (Minecraft.getInstance().getSingleplayerServer() == null) {
-            BuildingDataPack.acceptServerSnapshot(payload);
-        }
     }
 }

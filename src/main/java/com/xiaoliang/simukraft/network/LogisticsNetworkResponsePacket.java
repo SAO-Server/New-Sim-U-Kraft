@@ -1,11 +1,10 @@
 package com.xiaoliang.simukraft.network;
 
-import com.xiaoliang.simukraft.client.gui.ChannelCreateScreen;
-import com.xiaoliang.simukraft.client.gui.LogisticsClientData;
-import com.xiaoliang.simukraft.client.gui.LogisticsNetworkScreen;
-import net.minecraft.client.Minecraft;
+import com.xiaoliang.simukraft.client.network.ClientPacketHandlers;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.fml.DistExecutor;
 import net.minecraftforge.network.NetworkEvent;
 
 import java.util.ArrayList;
@@ -117,19 +116,10 @@ public class LogisticsNetworkResponsePacket {
     }
 
     public void handle(Supplier<NetworkEvent.Context> ctx) {
-        ctx.get().enqueueWork(() -> {
-            Minecraft mc = Minecraft.getInstance();
-
-            // 缓存客户端数据（包含名称）
-            for (ClientData client : clients) {
-                LogisticsClientData.updateClientName(client.clientId, client.name != null ? client.name : "");
-            }
-
-            // 通知当前打开的界面
-            if (mc.screen instanceof LogisticsNetworkScreenReceiver receiver) {
-                receiver.onLogisticsNetworkDataReceived(this);
-            }
-        });
+        ctx.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(
+                Dist.CLIENT,
+                () -> () -> ClientPacketHandlers.handleLogisticsNetworkResponse(this)
+        ));
         ctx.get().setPacketHandled(true);
     }
 

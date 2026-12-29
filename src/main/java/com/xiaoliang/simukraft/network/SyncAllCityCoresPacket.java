@@ -1,18 +1,17 @@
 package com.xiaoliang.simukraft.network;
 
-import com.xiaoliang.simukraft.client.ClientCityChunkData;
+import com.xiaoliang.simukraft.client.network.ClientPacketHandlers;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.fml.DistExecutor;
 import net.minecraftforge.network.NetworkEvent;
-import org.apache.logging.log4j.LogManager;
-import org.apache.logging.log4j.Logger;
 
 import java.util.*;
 import java.util.Objects;
 import java.util.function.Supplier;
 
 public class SyncAllCityCoresPacket {
-    private static final Logger LOGGER = LogManager.getLogger();
     private final Map<UUID, CoreInfo> allCityCores;
 
     public static class CoreInfo {
@@ -56,22 +55,10 @@ public class SyncAllCityCoresPacket {
     }
 
     public static void handle(SyncAllCityCoresPacket message, Supplier<NetworkEvent.Context> ctx) {
-        ctx.get().enqueueWork(() -> {
-            if (ctx.get().getDirection().getReceptionSide().isClient()) {
-                LOGGER.info("[SyncAllCityCores] Received {} city cores from server", message.allCityCores.size());
-                ClientCityChunkData ccd = ClientCityChunkData.getInstance();
-                Map<UUID, ClientCityChunkData.CityCoreCacheEntry> cores = new HashMap<>();
-                for (Map.Entry<UUID, CoreInfo> entry : message.allCityCores.entrySet()) {
-                    LOGGER.info("[SyncAllCityCores] City: {} at ({}, {}, {}), name: {}",
-                            entry.getKey(), entry.getValue().pos.getX(),
-                            entry.getValue().pos.getY(), entry.getValue().pos.getZ(),
-                            entry.getValue().cityName);
-                    cores.put(entry.getKey(), new ClientCityChunkData.CityCoreCacheEntry(
-                            entry.getValue().pos, entry.getValue().cityName));
-                }
-                ccd.updateAllCityCores(cores);
-            }
-        });
+        ctx.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(
+                Dist.CLIENT,
+                () -> () -> ClientPacketHandlers.handleSyncAllCityCores(message.allCityCores)
+        ));
         ctx.get().setPacketHandled(true);
     }
 }

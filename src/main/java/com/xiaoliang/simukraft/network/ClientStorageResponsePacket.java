@@ -1,10 +1,13 @@
 package com.xiaoliang.simukraft.network;
 
+import com.xiaoliang.simukraft.client.network.ClientPacketHandlers;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.fml.DistExecutor;
 import net.minecraftforge.network.NetworkEvent;
 import net.minecraftforge.registries.ForgeRegistries;
 
@@ -61,13 +64,10 @@ public class ClientStorageResponsePacket {
     }
 
     public void handle(Supplier<NetworkEvent.Context> ctx) {
-        ctx.get().enqueueWork(() -> {
-            // 客户端接收数据，通知当前打开的 ClientStorageScreen
-            var mc = net.minecraft.client.Minecraft.getInstance();
-            if (mc.screen instanceof ClientStorageScreenReceiver receiver) {
-                receiver.onClientStorageDataReceived(this);
-            }
-        });
+        ctx.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(
+                Dist.CLIENT,
+                () -> () -> ClientPacketHandlers.handleClientStorageResponse(this)
+        ));
         ctx.get().setPacketHandled(true);
     }
 

@@ -15,6 +15,7 @@ import net.minecraftforge.network.simple.SimpleChannel;
 
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -35,223 +36,259 @@ public class NetworkManager {
         INSTANCE.registerMessage(id++, SyncDayPacket.class,
                 SyncDayPacket::encode,
                 SyncDayPacket::new,
-                SyncDayPacket::handle);
+                SyncDayPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_CLIENT));
 
         INSTANCE.registerMessage(id++, SyncPopulationPacket.class,
                 SyncPopulationPacket::encode,
                 SyncPopulationPacket::new,
-                SyncPopulationPacket::handle);
+                SyncPopulationPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_CLIENT));
 
         INSTANCE.registerMessage(id++,
                 SyncNPCPathDebugPacket.class,
                 SyncNPCPathDebugPacket::encode,
                 SyncNPCPathDebugPacket::new,
-                SyncNPCPathDebugPacket::handle);
+                SyncNPCPathDebugPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_CLIENT));
                 
         INSTANCE.registerMessage(id++, SyncHUDDataPacket.class,
                 SyncHUDDataPacket::encode,
                 SyncHUDDataPacket::new,
-                SyncHUDDataPacket::handle);
+                SyncHUDDataPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_CLIENT));
 
         INSTANCE.registerMessage(id++,
                 NPCWorkStatusPacket.class,
                 NPCWorkStatusPacket::encode,
                 NPCWorkStatusPacket::new,
-                NPCWorkStatusPacket::handle);
+                NPCWorkStatusPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_CLIENT));
 
         INSTANCE.registerMessage(id++,
                 NPCListPacket.class,
                 NPCListPacket::encode,
                 NPCListPacket::new,
-                NPCListPacket::handle);
+                NPCListPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_CLIENT));
 
         INSTANCE.registerMessage(id++,
                 RequestIdleNPCsPacket.class,
                 RequestIdleNPCsPacket::encode,
                 buf -> new RequestIdleNPCsPacket(),
-                RequestIdleNPCsPacket::handle);
+                RequestIdleNPCsPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_SERVER));
 
         INSTANCE.registerMessage(id++,
                 CreateCityPacket.class,
                 CreateCityPacket::encode,
                 CreateCityPacket::decode,
-                CreateCityPacket::handle);
+                CreateCityPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_SERVER));
 
         INSTANCE.registerMessage(id++,
                 GetCityNamePacket.class,
                 GetCityNamePacket::encode,
                 GetCityNamePacket::new,
-                GetCityNamePacket::handle);
+                GetCityNamePacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_SERVER));
 
         INSTANCE.registerMessage(id++,
                 RequestNPCFamilyInfoPacket.class,
                 RequestNPCFamilyInfoPacket::encode,
                 RequestNPCFamilyInfoPacket::new,
-                RequestNPCFamilyInfoPacket::handle);
+                RequestNPCFamilyInfoPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_SERVER));
 
         INSTANCE.registerMessage(id++,
                 NPCFamilyInfoResponsePacket.class,
                 NPCFamilyInfoResponsePacket::encode,
                 NPCFamilyInfoResponsePacket::new,
-                NPCFamilyInfoResponsePacket::handle);
+                NPCFamilyInfoResponsePacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_CLIENT));
 
         INSTANCE.registerMessage(id++,
                 CityNameResponsePacket.class,
                 CityNameResponsePacket::encode,
                 CityNameResponsePacket::new,
-                CityNameResponsePacket::handle);
+                CityNameResponsePacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_CLIENT));
 
         INSTANCE.registerMessage(id++,
                 StartConstructionPacket.class,
                 StartConstructionPacket::encode,
                 StartConstructionPacket::new,
-                StartConstructionPacket::handle);
+                StartConstructionPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_SERVER));
 
         INSTANCE.registerMessage(id++,
                 ConstructionProgressPacket.class,
                 ConstructionProgressPacket::encode,
                 ConstructionProgressPacket::new,
-                ConstructionProgressPacket::handle);
+                ConstructionProgressPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_CLIENT));
 
         INSTANCE.registerMessage(id++,
                 CheckCityStatusPacket.class,
                 CheckCityStatusPacket::encode,
                 CheckCityStatusPacket::decode,
-                CheckCityStatusPacket::handle);
+                CheckCityStatusPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_SERVER));
 
         INSTANCE.registerMessage(id++,
                 CityStatusResponsePacket.class,
                 CityStatusResponsePacket::encode,
                 CityStatusResponsePacket::decode,
-                CityStatusResponsePacket::handle);
+                CityStatusResponsePacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_CLIENT));
 
         INSTANCE.registerMessage(id++,
                 GetCityInfoPacket.class,
                 GetCityInfoPacket::encode,
                 GetCityInfoPacket::decode,
-                GetCityInfoPacket::handle);
+                GetCityInfoPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_SERVER));
 
         INSTANCE.registerMessage(id++,
                 CityInfoResponsePacket.class,
                 CityInfoResponsePacket::encode,
                 CityInfoResponsePacket::decode,
-                CityInfoResponsePacket::handle);
+                CityInfoResponsePacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_CLIENT));
 
         INSTANCE.registerMessage(id++,
                 GetCityChunksPacket.class,
                 GetCityChunksPacket::encode,
                 GetCityChunksPacket::decode,
-                GetCityChunksPacket::handle);
+                GetCityChunksPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_SERVER));
 
         INSTANCE.registerMessage(id++,
                 CityChunksResponsePacket.class,
                 CityChunksResponsePacket::encode,
                 CityChunksResponsePacket::decode,
-                CityChunksResponsePacket::handle);
+                CityChunksResponsePacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_CLIENT));
 
         INSTANCE.registerMessage(id++,
                 BuyChunkPacket.class,
                 BuyChunkPacket::encode,
                 BuyChunkPacket::decode,
-                BuyChunkPacket::handle);
+                BuyChunkPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_SERVER));
 
         INSTANCE.registerMessage(id++,
                 BuyChunkResponsePacket.class,
                 BuyChunkResponsePacket::encode,
                 BuyChunkResponsePacket::decode,
-                BuyChunkResponsePacket::handle);
+                BuyChunkResponsePacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_CLIENT));
 
         // 建筑列表请求和响应
         INSTANCE.registerMessage(id++,
                 BuildingListRequestPacket.class,
                 BuildingListRequestPacket::encode,
                 BuildingListRequestPacket::decode,
-                BuildingListRequestPacket::handle);
+                BuildingListRequestPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_SERVER));
 
         INSTANCE.registerMessage(id++,
                 BuildingListResponsePacket.class,
                 BuildingListResponsePacket::encode,
                 BuildingListResponsePacket::new,
-                BuildingListResponsePacket::handle);
+                BuildingListResponsePacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_CLIENT));
 
         // 建筑NBT请求和响应
         INSTANCE.registerMessage(id++,
                 BuildingNBTRequestPacket.class,
                 BuildingNBTRequestPacket::encode,
                 BuildingNBTRequestPacket::decode,
-                BuildingNBTRequestPacket::handle);
+                BuildingNBTRequestPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_SERVER));
 
         INSTANCE.registerMessage(id++,
                 BuildingNBTResponsePacket.class,
                 BuildingNBTResponsePacket::encode,
                 BuildingNBTResponsePacket::new,
-                BuildingNBTResponsePacket::handle);
+                BuildingNBTResponsePacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_CLIENT));
 
         // 建材商店购买和出售
         INSTANCE.registerMessage(id++,
                 BuyBuildingMaterialPacket.class,
                 BuyBuildingMaterialPacket::encode,
                 BuyBuildingMaterialPacket::new,
-                BuyBuildingMaterialPacket::handle);
+                BuyBuildingMaterialPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_SERVER));
 
         // 注册出售物品给NPC的数据包
         INSTANCE.registerMessage(id++,
                 SellToNPCPacket.class,
                 SellToNPCPacket::encode,
                 SellToNPCPacket::decode,
-                SellToNPCPacket::handle);
+                SellToNPCPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_SERVER));
 
         // 注册商业建筑购买数据包（带库存减少）
         INSTANCE.registerMessage(id++,
                 CommercialBuyPacket.class,
                 CommercialBuyPacket::encode,
                 CommercialBuyPacket::decode,
-                CommercialBuyPacket::handle);
+                CommercialBuyPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_SERVER));
 
         INSTANCE.registerMessage(id++,
                 SellBuildingMaterialPacket.class,
                 SellBuildingMaterialPacket::encode,
                 SellBuildingMaterialPacket::new,
-                SellBuildingMaterialPacket::handle);
+                SellBuildingMaterialPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_SERVER));
                 
         // Toast显示数据包
         INSTANCE.registerMessage(id++,
                 ShowToastPacket.class,
                 ShowToastPacket::encode,
                 ShowToastPacket::decode,
-                ShowToastPacket::handle);
+                ShowToastPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_CLIENT));
 
         INSTANCE.registerMessage(id++,
                 ShowCityNamePacket.class,
                 ShowCityNamePacket::encode,
                 ShowCityNamePacket::decode,
-                ShowCityNamePacket::handle);
+                ShowCityNamePacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_CLIENT));
         
         // 城市等级请求和响应数据包
         INSTANCE.registerMessage(id++,
                 GetCityLevelPacket.class,
                 GetCityLevelPacket::encode,
                 GetCityLevelPacket::decode,
-                GetCityLevelPacket::handle);
+                GetCityLevelPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_SERVER));
                 
         INSTANCE.registerMessage(id++,
                 CityLevelResponsePacket.class,
                 CityLevelResponsePacket::encode,
                 CityLevelResponsePacket::decode,
-                CityLevelResponsePacket::handle);
+                CityLevelResponsePacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_CLIENT));
                 
         // 城市升级请求数据包
         INSTANCE.registerMessage(id++,
                 CityUpgradeRequestPacket.class,
                 CityUpgradeRequestPacket::encode,
                 CityUpgradeRequestPacket::new,
-                CityUpgradeRequestPacket::handle);
+                CityUpgradeRequestPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_SERVER));
 
         INSTANCE.registerMessage(id++,
                 CityUpgradeResultPacket.class,
                 CityUpgradeResultPacket::encode,
                 CityUpgradeResultPacket::decode,
-                CityUpgradeResultPacket::handle);
+                CityUpgradeResultPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_CLIENT));
     
         // 注册开始耕种数据包
         INSTANCE.registerMessage(
@@ -259,327 +296,375 @@ public class NetworkManager {
             StartFarmingPacket.class,
             StartFarmingPacket::encode,
             StartFarmingPacket::new,
-            StartFarmingPacket::handle
-        );
+            StartFarmingPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_SERVER));
 
         // 居民信息请求和响应
         INSTANCE.registerMessage(id++,
                 RequestResidentInfoPacket.class,
                 RequestResidentInfoPacket::encode,
                 RequestResidentInfoPacket::new,
-                RequestResidentInfoPacket::handle);
+                RequestResidentInfoPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_SERVER));
 
         INSTANCE.registerMessage(id++,
                 ResidentInfoResponsePacket.class,
                 ResidentInfoResponsePacket::encode,
                 ResidentInfoResponsePacket::new,
-                ResidentInfoResponsePacket::handle);
+                ResidentInfoResponsePacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_CLIENT));
         
         // 保存农田盒数据数据包
         INSTANCE.registerMessage(id++,
                 SaveFarmlandDataPacket.class,
                 SaveFarmlandDataPacket::encode,
                 SaveFarmlandDataPacket::new,
-                SaveFarmlandDataPacket::handle);
+                SaveFarmlandDataPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_SERVER));
         
         // 雇佣农民数据包
         INSTANCE.registerMessage(id++,
                 HireFarmerPacket.class,
                 HireFarmerPacket::encode,
                 HireFarmerPacket::new,
-                HireFarmerPacket::handle);
+                HireFarmerPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_SERVER));
 
         // 农田盒数据同步请求（客户端->服务器）
         INSTANCE.registerMessage(id++,
                 SyncFarmlandDataPacket.Request.class,
                 SyncFarmlandDataPacket.Request::encode,
                 SyncFarmlandDataPacket.Request::new,
-                SyncFarmlandDataPacket.Request::handle);
+                SyncFarmlandDataPacket.Request::handle,
+                Optional.of(NetworkDirection.PLAY_TO_SERVER));
 
         // 农田盒数据同步响应（服务器->客户端）
         INSTANCE.registerMessage(id++,
                 SyncFarmlandDataPacket.Response.class,
                 SyncFarmlandDataPacket.Response::encode,
                 SyncFarmlandDataPacket.Response::new,
-                SyncFarmlandDataPacket.Response::handle);
+                SyncFarmlandDataPacket.Response::handle,
+                Optional.of(NetworkDirection.PLAY_TO_CLIENT));
 
         // 农田盒配置设置（客户端->服务器）
         INSTANCE.registerMessage(id++,
                 SetFarmlandConfigPacket.class,
                 SetFarmlandConfigPacket::encode,
                 SetFarmlandConfigPacket::new,
-                SetFarmlandConfigPacket::handle);
+                SetFarmlandConfigPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_SERVER));
 
         // 控制盒信息请求和响应
         INSTANCE.registerMessage(id++,
                 RequestControlBoxInfoPacket.class,
                 RequestControlBoxInfoPacket::encode,
                 RequestControlBoxInfoPacket::new,
-                RequestControlBoxInfoPacket::handle);
+                RequestControlBoxInfoPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_SERVER));
 
         INSTANCE.registerMessage(id++,
                 ControlBoxInfoResponsePacket.class,
                 ControlBoxInfoResponsePacket::encode,
                 ControlBoxInfoResponsePacket::new,
-                ControlBoxInfoResponsePacket::handle);
+                ControlBoxInfoResponsePacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_CLIENT));
 
         // 市民列表请求和响应
         INSTANCE.registerMessage(id++,
                 CitizenListRequestPacket.class,
                 CitizenListRequestPacket::encode,
                 CitizenListRequestPacket::decode,
-                CitizenListRequestPacket::handle);
+                CitizenListRequestPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_SERVER));
 
         INSTANCE.registerMessage(id++,
                 CitizenListResponsePacket.class,
                 CitizenListResponsePacket::encode,
                 CitizenListResponsePacket::new,
-                CitizenListResponsePacket::handle);
+                CitizenListResponsePacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_CLIENT));
 
         // NPC重命名
         INSTANCE.registerMessage(id++,
                 RenameNPCPacket.class,
                 RenameNPCPacket::encode,
                 RenameNPCPacket::decode,
-                RenameNPCPacket::handle);
+                RenameNPCPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_SERVER));
                 
         // NPC名称同步
         INSTANCE.registerMessage(id++,
                 SyncNPCNamePacket.class,
                 SyncNPCNamePacket::encode,
                 SyncNPCNamePacket::decode,
-                SyncNPCNamePacket::handle);
+                SyncNPCNamePacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_CLIENT));
                 
         // NPC删除
         INSTANCE.registerMessage(id++,
                 DeleteNPCPacket.class,
                 DeleteNPCPacket::encode,
                 DeleteNPCPacket::new,
-                DeleteNPCPacket::handle);
+                DeleteNPCPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_SERVER));
                 
         // NPC删除同步
         INSTANCE.registerMessage(id++,
                 SyncNPCDeletePacket.class,
                 SyncNPCDeletePacket::encode,
                 SyncNPCDeletePacket::new,
-                SyncNPCDeletePacket::handle);
+                SyncNPCDeletePacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_CLIENT));
                 
         // 城市删除
         INSTANCE.registerMessage(id++,
                 DeleteCityPacket.class,
                 DeleteCityPacket::encode,
                 DeleteCityPacket::new,
-                DeleteCityPacket::handle);
+                DeleteCityPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_SERVER));
 
         // 材料需求请求和响应
         INSTANCE.registerMessage(id++,
                 MaterialRequirementsRequestPacket.class,
                 MaterialRequirementsRequestPacket::encode,
                 MaterialRequirementsRequestPacket::decode,
-                MaterialRequirementsRequestPacket::handle);
+                MaterialRequirementsRequestPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_SERVER));
 
         INSTANCE.registerMessage(id++,
                 MaterialRequirementsResponsePacket.class,
                 MaterialRequirementsResponsePacket::encode,
                 MaterialRequirementsResponsePacket::decode,
-                MaterialRequirementsResponsePacket::handle);
+                MaterialRequirementsResponsePacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_CLIENT));
 
         // 创建规划任务数据包
         INSTANCE.registerMessage(id++,
                 CreatePlanningTaskPacket.class,
                 CreatePlanningTaskPacket::encode,
                 CreatePlanningTaskPacket::decode,
-                CreatePlanningTaskPacket::handle);
+                CreatePlanningTaskPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_SERVER));
 
         // 方块替换数据包
         INSTANCE.registerMessage(id++,
                 BlockReplacementPacket.class,
                 BlockReplacementPacket::encode,
                 BlockReplacementPacket::new,
-                BlockReplacementPacket::handle);
+                BlockReplacementPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_SERVER));
 
         // 箱子扫描请求和响应数据包
         INSTANCE.registerMessage(id++,
                 ChestScanRequestPacket.class,
                 ChestScanRequestPacket::encode,
                 ChestScanRequestPacket::new,
-                ChestScanRequestPacket::handle);
+                ChestScanRequestPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_SERVER));
 
         INSTANCE.registerMessage(id++,
                 ChestScanResponsePacket.class,
                 ChestScanResponsePacket::encode,
                 ChestScanResponsePacket::new,
-                ChestScanResponsePacket::handle);
+                ChestScanResponsePacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_CLIENT));
 
         // 雇员列表请求和响应
         INSTANCE.registerMessage(id++,
                 EmployeeListRequestPacket.class,
                 EmployeeListRequestPacket::encode,
                 buf -> new EmployeeListRequestPacket(),
-                EmployeeListRequestPacket::handle);
+                EmployeeListRequestPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_SERVER));
 
         INSTANCE.registerMessage(id++,
                 EmployeeListResponsePacket.class,
                 EmployeeListResponsePacket::encode,
                 EmployeeListResponsePacket::new,
-                EmployeeListResponsePacket::handle);
+                EmployeeListResponsePacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_CLIENT));
 
         // 建筑盒雇佣状态同步
         INSTANCE.registerMessage(id++,
                 RequestBuildBoxHireStatusPacket.class,
                 RequestBuildBoxHireStatusPacket::encode,
                 RequestBuildBoxHireStatusPacket::new,
-                RequestBuildBoxHireStatusPacket::handle);
+                RequestBuildBoxHireStatusPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_SERVER));
 
         INSTANCE.registerMessage(id++,
                 SyncBuildBoxHireStatusPacket.class,
                 SyncBuildBoxHireStatusPacket::encode,
                 SyncBuildBoxHireStatusPacket::new,
-                SyncBuildBoxHireStatusPacket::handle);
+                SyncBuildBoxHireStatusPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_CLIENT));
 
         // 建筑盒被拆除通知
         INSTANCE.registerMessage(id++,
                 BuildBoxDestroyedPacket.class,
                 BuildBoxDestroyedPacket::encode,
                 BuildBoxDestroyedPacket::new,
-                BuildBoxDestroyedPacket::handle);
+                BuildBoxDestroyedPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_CLIENT));
 
         // 通用工作方块雇佣状态同步
         INSTANCE.registerMessage(id++,
                 RequestWorkBlockHireStatusPacket.class,
                 RequestWorkBlockHireStatusPacket::encode,
                 RequestWorkBlockHireStatusPacket::new,
-                RequestWorkBlockHireStatusPacket::handle);
+                RequestWorkBlockHireStatusPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_SERVER));
 
         INSTANCE.registerMessage(id++,
                 SyncWorkBlockHireStatusPacket.class,
                 SyncWorkBlockHireStatusPacket::encode,
                 SyncWorkBlockHireStatusPacket::new,
-                SyncWorkBlockHireStatusPacket::handle);
+                SyncWorkBlockHireStatusPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_CLIENT));
 
         // Employment v2 packets (Phase 1)
         INSTANCE.registerMessage(id++,
                 EmploymentCommandPacket.class,
                 EmploymentCommandPacket::encode,
                 EmploymentCommandPacket::new,
-                EmploymentCommandPacket::handle);
+                EmploymentCommandPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_SERVER));
 
         INSTANCE.registerMessage(id++,
                 EmploymentSnapshotPacket.class,
                 EmploymentSnapshotPacket::encode,
                 EmploymentSnapshotPacket::new,
-                EmploymentSnapshotPacket::handle);
+                EmploymentSnapshotPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_CLIENT));
 
         INSTANCE.registerMessage(id++,
                 EmploymentStateChangedPacket.class,
                 EmploymentStateChangedPacket::encode,
                 EmploymentStateChangedPacket::new,
-                EmploymentStateChangedPacket::handle);
+                EmploymentStateChangedPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_CLIENT));
 
         // 配置重载数据包
         INSTANCE.registerMessage(id++,
                 ReloadConfigPacket.class,
                 ReloadConfigPacket::encode,
                 buf -> new ReloadConfigPacket(),
-                ReloadConfigPacket::handle);
+                ReloadConfigPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_SERVER));
 
         // 配置同步数据包
         INSTANCE.registerMessage(id++,
                 SyncConfigPacket.class,
                 SyncConfigPacket::encode,
                 SyncConfigPacket::new,
-                SyncConfigPacket::handle);
+                SyncConfigPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_SERVER));
 
         // 配置重置数据包
         INSTANCE.registerMessage(id++,
                 ResetConfigPacket.class,
                 ResetConfigPacket::encode,
                 buf -> new ResetConfigPacket(),
-                ResetConfigPacket::handle);
+                ResetConfigPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_SERVER));
                 
         // NPC居住信息请求和响应
         INSTANCE.registerMessage(id++,
                 RequestNPCResidencePacket.class,
                 RequestNPCResidencePacket::encode,
                 RequestNPCResidencePacket::new,
-                RequestNPCResidencePacket::handle);
+                RequestNPCResidencePacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_SERVER));
 
         INSTANCE.registerMessage(id++,
                 NPCResidenceResponsePacket.class,
                 NPCResidenceResponsePacket::encode,
                 NPCResidenceResponsePacket::new,
-                NPCResidenceResponsePacket::handle);
+                NPCResidenceResponsePacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_CLIENT));
                 
         // 官员管理数据包
         INSTANCE.registerMessage(id++,
                 OfficialListRequestPacket.class,
                 OfficialListRequestPacket::encode,
                 OfficialListRequestPacket::new,
-                OfficialListRequestPacket::handle);
+                OfficialListRequestPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_SERVER));
 
         INSTANCE.registerMessage(id++,
                 OfficialListResponsePacket.class,
                 OfficialListResponsePacket::encode,
                 OfficialListResponsePacket::new,
-                OfficialListResponsePacket::handle);
+                OfficialListResponsePacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_CLIENT));
                 
         INSTANCE.registerMessage(id++,
                 AddOfficialPacket.class,
                 AddOfficialPacket::encode,
                 AddOfficialPacket::new,
-                AddOfficialPacket::handle);
+                AddOfficialPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_SERVER));
                 
         INSTANCE.registerMessage(id++,
                 RemoveOfficialPacket.class,
                 RemoveOfficialPacket::encode,
                 RemoveOfficialPacket::new,
-                RemoveOfficialPacket::handle);
+                RemoveOfficialPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_SERVER));
 
         // 官员邀请系统数据包
         INSTANCE.registerMessage(id++,
                 SendOfficialInvitationPacket.class,
                 SendOfficialInvitationPacket::encode,
                 SendOfficialInvitationPacket::new,
-                SendOfficialInvitationPacket::handle);
+                SendOfficialInvitationPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_SERVER));
 
         INSTANCE.registerMessage(id++,
                 OfficialInvitationResponsePacket.class,
                 OfficialInvitationResponsePacket::encode,
                 OfficialInvitationResponsePacket::new,
-                OfficialInvitationResponsePacket::handle);
+                OfficialInvitationResponsePacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_SERVER));
 
         // 物流系统数据包
         INSTANCE.registerMessage(id++,
                 LogisticsActionPacket.class,
                 LogisticsActionPacket::encode,
                 LogisticsActionPacket::new,
-                LogisticsActionPacket::handle);
+                LogisticsActionPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_SERVER));
 
         INSTANCE.registerMessage(id++,
                 LogisticsChannelPacket.class,
                 LogisticsChannelPacket::encode,
                 LogisticsChannelPacket::new,
-                LogisticsChannelPacket::handle);
+                LogisticsChannelPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_SERVER));
 
         INSTANCE.registerMessage(id++,
                 LogisticsSyncPacket.class,
                 LogisticsSyncPacket::encode,
                 LogisticsSyncPacket::new,
-                LogisticsSyncPacket::handle);
+                LogisticsSyncPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_CLIENT));
 
         // 物流客户端重命名数据包
         INSTANCE.registerMessage(id++,
                 LogisticsClientRenamePacket.class,
                 LogisticsClientRenamePacket::encode,
                 LogisticsClientRenamePacket::decode,
-                LogisticsClientRenamePacket::handle);
+                LogisticsClientRenamePacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_SERVER));
 
         // 物流客户端重命名同步数据包（客户端接收）
         INSTANCE.registerMessage(id++,
                 LogisticsClientRenamePacket.ClientRenameSyncPacket.class,
                 LogisticsClientRenamePacket.ClientRenameSyncPacket::encode,
                 LogisticsClientRenamePacket.ClientRenameSyncPacket::decode,
-                LogisticsClientRenamePacket.ClientRenameSyncPacket::handle);
+                LogisticsClientRenamePacket.ClientRenameSyncPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_CLIENT));
 
         // 聊天系统已拆分，相关数据包注册已移除
 
@@ -587,237 +672,271 @@ public class NetworkManager {
                 SyncAllCityChunksPacket.class,
                 SyncAllCityChunksPacket::encode,
                 SyncAllCityChunksPacket::decode,
-                SyncAllCityChunksPacket::handle);
+                SyncAllCityChunksPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_CLIENT));
 
         // 建材商店库存同步数据包
         INSTANCE.registerMessage(id++,
                 SyncBuildingMaterialStockPacket.class,
                 SyncBuildingMaterialStockPacket::encode,
                 SyncBuildingMaterialStockPacket::decode,
-                SyncBuildingMaterialStockPacket::handle);
+                SyncBuildingMaterialStockPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_CLIENT));
 
         INSTANCE.registerMessage(id++,
                 RequestStockSyncPacket.class,
                 RequestStockSyncPacket::encode,
                 RequestStockSyncPacket::decode,
-                RequestStockSyncPacket::handle);
+                RequestStockSyncPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_SERVER));
 
         // 打开仓库网格菜单数据包
         INSTANCE.registerMessage(id++,
                 OpenWarehouseGridPacket.class,
                 OpenWarehouseGridPacket::encode,
                 OpenWarehouseGridPacket::new,
-                OpenWarehouseGridPacket::handle);
+                OpenWarehouseGridPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_SERVER));
 
         // 仓库网格请求数据包
         INSTANCE.registerMessage(id++,
                 WarehouseGridRequestPacket.class,
                 WarehouseGridRequestPacket::encode,
                 WarehouseGridRequestPacket::new,
-                WarehouseGridRequestPacket::handle);
+                WarehouseGridRequestPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_SERVER));
 
         // 仓库网格响应数据包
         INSTANCE.registerMessage(id++,
                 WarehouseGridResponsePacket.class,
                 WarehouseGridResponsePacket::encode,
                 WarehouseGridResponsePacket::new,
-                WarehouseGridResponsePacket::handle);
+                WarehouseGridResponsePacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_CLIENT));
 
         // 仓库网格提取物品数据包
         INSTANCE.registerMessage(id++,
                 WarehouseGridExtractPacket.class,
                 WarehouseGridExtractPacket::encode,
                 WarehouseGridExtractPacket::new,
-                WarehouseGridExtractPacket::handle);
+                WarehouseGridExtractPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_SERVER));
 
         // 仓库网格插入物品数据包
         INSTANCE.registerMessage(id++,
                 WarehouseGridInsertPacket.class,
                 WarehouseGridInsertPacket::encode,
                 WarehouseGridInsertPacket::new,
-                WarehouseGridInsertPacket::handle);
+                WarehouseGridInsertPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_SERVER));
 
         // 仓库网格Shift+点击数据包
         INSTANCE.registerMessage(id++,
                 WarehouseGridShiftClickPacket.class,
                 WarehouseGridShiftClickPacket::encode,
                 WarehouseGridShiftClickPacket::new,
-                WarehouseGridShiftClickPacket::handle);
+                WarehouseGridShiftClickPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_SERVER));
 
         // 请求物流仓库状态数据包
         INSTANCE.registerMessage(id++,
                 RequestLogisticsStatusPacket.class,
                 RequestLogisticsStatusPacket::encode,
                 RequestLogisticsStatusPacket::new,
-                RequestLogisticsStatusPacket::handle);
+                RequestLogisticsStatusPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_SERVER));
 
         // 同步物流盒子雇佣状态数据包
         INSTANCE.registerMessage(id++,
                 SyncLogisticsHireStatusPacket.class,
                 SyncLogisticsHireStatusPacket::encode,
                 SyncLogisticsHireStatusPacket::new,
-                SyncLogisticsHireStatusPacket::handle);
+                SyncLogisticsHireStatusPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_CLIENT));
 
         // 同步物流客户端数据包（容器位置）
         INSTANCE.registerMessage(id++,
                 SyncLogisticsClientDataPacket.class,
                 SyncLogisticsClientDataPacket::encode,
                 SyncLogisticsClientDataPacket::new,
-                SyncLogisticsClientDataPacket::handle);
+                SyncLogisticsClientDataPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_CLIENT));
 
         // 客户端存储物品请求和响应
         INSTANCE.registerMessage(id++,
                 ClientStorageRequestPacket.class,
                 ClientStorageRequestPacket::encode,
                 ClientStorageRequestPacket::new,
-                ClientStorageRequestPacket::handle);
+                ClientStorageRequestPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_SERVER));
 
         INSTANCE.registerMessage(id++,
                 ClientStorageResponsePacket.class,
                 ClientStorageResponsePacket::encode,
                 ClientStorageResponsePacket::new,
-                ClientStorageResponsePacket::handle);
+                ClientStorageResponsePacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_CLIENT));
 
         // 物流网络数据请求和响应
         INSTANCE.registerMessage(id++,
                 RequestLogisticsNetworkPacket.class,
                 RequestLogisticsNetworkPacket::encode,
                 RequestLogisticsNetworkPacket::new,
-                RequestLogisticsNetworkPacket::handle);
+                RequestLogisticsNetworkPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_SERVER));
 
         INSTANCE.registerMessage(id++,
                 LogisticsNetworkResponsePacket.class,
                 LogisticsNetworkResponsePacket::encode,
                 LogisticsNetworkResponsePacket::new,
-                LogisticsNetworkResponsePacket::handle);
+                LogisticsNetworkResponsePacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_CLIENT));
 
         // 频道物品数据请求和响应
         INSTANCE.registerMessage(id++,
                 RequestChannelItemsPacket.class,
                 RequestChannelItemsPacket::encode,
                 RequestChannelItemsPacket::new,
-                RequestChannelItemsPacket::handle);
+                RequestChannelItemsPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_SERVER));
 
         INSTANCE.registerMessage(id++,
                 ChannelItemsResponsePacket.class,
                 ChannelItemsResponsePacket::encode,
                 ChannelItemsResponsePacket::new,
-                ChannelItemsResponsePacket::handle);
+                ChannelItemsResponsePacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_CLIENT));
 
         // 物流路径同步数据包
         INSTANCE.registerMessage(id++,
                 LogisticsRoutesSyncPacket.class,
                 LogisticsRoutesSyncPacket::encode,
                 LogisticsRoutesSyncPacket::new,
-                LogisticsRoutesSyncPacket::handle);
+                LogisticsRoutesSyncPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_CLIENT));
 
         // 客户端路径请求和响应
         INSTANCE.registerMessage(id++,
                 RequestClientRoutesPacket.class,
                 RequestClientRoutesPacket::encode,
                 RequestClientRoutesPacket::new,
-                RequestClientRoutesPacket::handle);
+                RequestClientRoutesPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_SERVER));
 
         INSTANCE.registerMessage(id++,
                 ClientRoutesResponsePacket.class,
                 ClientRoutesResponsePacket::encode,
                 ClientRoutesResponsePacket::new,
-                ClientRoutesResponsePacket::handle);
+                ClientRoutesResponsePacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_CLIENT));
 
         // 容器列表请求和响应
         INSTANCE.registerMessage(id++,
                 RequestContainerListPacket.class,
                 RequestContainerListPacket::encode,
                 RequestContainerListPacket::new,
-                RequestContainerListPacket::handle);
+                RequestContainerListPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_SERVER));
 
         INSTANCE.registerMessage(id++,
                 ContainerListResponsePacket.class,
                 ContainerListResponsePacket::encode,
                 ContainerListResponsePacket::new,
-                ContainerListResponsePacket::handle);
+                ContainerListResponsePacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_CLIENT));
 
         // 解绑容器数据包
         INSTANCE.registerMessage(id++,
                 UnbindContainerPacket.class,
                 UnbindContainerPacket::encode,
                 UnbindContainerPacket::new,
-                UnbindContainerPacket::handle);
+                UnbindContainerPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_SERVER));
 
         // 城市控制盒数据请求和响应
         INSTANCE.registerMessage(id++,
                 RequestCityControlBoxesPacket.class,
                 RequestCityControlBoxesPacket::encode,
                 RequestCityControlBoxesPacket::new,
-                RequestCityControlBoxesPacket::handle);
+                RequestCityControlBoxesPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_SERVER));
 
         INSTANCE.registerMessage(id++,
                 CityControlBoxesResponsePacket.class,
                 CityControlBoxesResponsePacket::encode,
                 CityControlBoxesResponsePacket::new,
-                CityControlBoxesResponsePacket::handle);
+                CityControlBoxesResponsePacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_CLIENT));
 
         // 城市核心位置同步数据包
         INSTANCE.registerMessage(id++,
                 SyncAllCityCoresPacket.class,
                 SyncAllCityCoresPacket::encode,
                 SyncAllCityCoresPacket::decode,
-                SyncAllCityCoresPacket::handle);
+                SyncAllCityCoresPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_CLIENT));
 
         // 工业建筑配方选择数据包
         INSTANCE.registerMessage(id++,
                 SelectRecipePacket.class,
                 SelectRecipePacket::encode,
                 SelectRecipePacket::new,
-                SelectRecipePacket::handle);
+                SelectRecipePacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_SERVER));
 
         // 工业建筑配方同步数据包
         INSTANCE.registerMessage(id++,
                 SyncRecipePacket.class,
                 SyncRecipePacket::encode,
                 SyncRecipePacket::new,
-                SyncRecipePacket::handle);
+                SyncRecipePacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_CLIENT));
 
         // 请求配方同步数据包
         INSTANCE.registerMessage(id++,
                 RequestRecipeSyncPacket.class,
                 RequestRecipeSyncPacket::encode,
                 RequestRecipeSyncPacket::new,
-                RequestRecipeSyncPacket::handle);
+                RequestRecipeSyncPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_SERVER));
 
         INSTANCE.registerMessage(id++,
                 FeedNPCPacket.class,
                 FeedNPCPacket::encode,
                 FeedNPCPacket::decode,
-                FeedNPCPacket::handle);
+                FeedNPCPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_SERVER));
 
         // 指南书热重载数据包（服务器->客户端）
         INSTANCE.registerMessage(id++,
                 ReloadGuideBookPacket.class,
                 ReloadGuideBookPacket::encode,
                 buf -> new ReloadGuideBookPacket(),
-                ReloadGuideBookPacket::handle);
+                ReloadGuideBookPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_CLIENT));
 
         // 拆除建筑数据包（客户端->服务器）
         INSTANCE.registerMessage(id++,
                 DemolishBuildingPacket.class,
                 DemolishBuildingPacket::encode,
                 DemolishBuildingPacket::new,
-                DemolishBuildingPacket::handle);
+                DemolishBuildingPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_SERVER));
 
         // 界限显示切换数据包（客户端->服务器）
         INSTANCE.registerMessage(id++,
                 ToggleBoundsDisplayPacket.class,
                 ToggleBoundsDisplayPacket::encode,
                 ToggleBoundsDisplayPacket::new,
-                ToggleBoundsDisplayPacket::handle);
+                ToggleBoundsDisplayPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_SERVER));
 
         INSTANCE.registerMessage(id,
                 SyncBuildingDataPackPacket.class,
                 SyncBuildingDataPackPacket::encode,
                 SyncBuildingDataPackPacket::new,
                 SyncBuildingDataPackPacket::handle,
-                java.util.Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+                Optional.of(NetworkDirection.PLAY_TO_CLIENT));
     }
 
     public static void sendToPlayer(SyncDayPacket packet, ServerPlayer player) {

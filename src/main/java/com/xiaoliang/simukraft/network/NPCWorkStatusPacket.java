@@ -22,8 +22,8 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import com.xiaoliang.simukraft.client.network.ClientPacketHandlers;
 import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
 import net.minecraftforge.fml.DistExecutor;
 import net.minecraftforge.network.NetworkEvent;
 import net.minecraftforge.registries.ForgeRegistries;
@@ -88,7 +88,10 @@ public class NPCWorkStatusPacket {
             ServerPlayer player = ctx.get().getSender();
             if (player == null) {
                 // 客户端接收到服务器广播的数据包，执行客户端逻辑
-                DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> handleClientSide(this));
+                DistExecutor.unsafeRunWhenOn(
+                        Dist.CLIENT,
+                        () -> () -> ClientPacketHandlers.handleNPCWorkStatus(entityUUID, newStatus, buildBoxPos)
+                );
                 return;
             }
             // Deprecated server write path: all employment writes now go through EmploymentCommandPacket.
@@ -540,212 +543,4 @@ public class NPCWorkStatusPacket {
         return "industrial";
     }
     
-    @OnlyIn(Dist.CLIENT)
-    private static void handleClientSide(NPCWorkStatusPacket message) {
-        try {
-            // 获取NPC实体（仅客户端）
-            var minecraft = net.minecraft.client.Minecraft.getInstance();
-            if (minecraft.level != null) {
-                // 使用EntityUUID查找NPC实体
-                com.xiaoliang.simukraft.entity.CustomEntity targetNPC = null;
-                for (var entity : minecraft.level.entitiesForRendering()) {
-                    if (entity instanceof com.xiaoliang.simukraft.entity.CustomEntity npc && entity.getUUID().equals(message.entityUUID)) {
-                        targetNPC = npc;
-                        break;
-                    }
-                }
-
-                if (targetNPC != null) {
-                    if (message.newStatus == com.xiaoliang.simukraft.entity.WorkStatus.IDLE) {
-                        // 客户端清除所有关联记�?
-                        clearClientSideRecords(targetNPC);
-                    } else {
-                        // 客户端设置关联记�?
-                        if (message.buildBoxPos != null) {
-                            setClientSideRecord(targetNPC, message.buildBoxPos, minecraft.level.getBlockState(message.buildBoxPos).getBlock());
-                        }
-                    }
-                } else {
-                    // 找不到NPC实体时的处理
-                    // 直接通过UUID更新客户端记�?
-                    if (message.newStatus == com.xiaoliang.simukraft.entity.WorkStatus.IDLE) {
-                        // 客户端通过UUID清除所有关联记�?
-                        clearClientSideRecordsByUUIDOnly(message.entityUUID);
-                    } else {
-                        // 客户端通过UUID设置关联记录
-                        if (message.buildBoxPos != null) {
-                            setClientSideRecordByUUIDOnly(message.entityUUID, message.buildBoxPos, minecraft.level.getBlockState(message.buildBoxPos).getBlock());
-                        }
-                    }
-                }
-            }
-        } catch (Exception e) {
-            // 静默处理错误
-        }
-    }
-    
-    @OnlyIn(Dist.CLIENT)
-    private static void clearClientSideRecordsByUUIDOnly(UUID npcUuid) {
-        try {
-            // 清除建筑盒记�?
-            clearClientSideRecordsByUUID("com.xiaoliang.simukraft.client.gui.BuildBoxData", "clearHiredBuilderByUuid", npcUuid);
-            
-            // 清除羊毛农场记录
-            clearClientSideRecordsByUUID("com.xiaoliang.simukraft.client.gui.WoolFarmData", "fireEmployeeByUUID", npcUuid);
-            
-            // 清除建材商店记录
-            clearClientSideRecordsByUUID("com.xiaoliang.simukraft.client.gui.CommercialBuildingClientData", "fireEmployeeByUUID", npcUuid);
-            
-            // 清除牛肉农场记录
-            clearClientSideRecordsByUUID("com.xiaoliang.simukraft.client.gui.BeefFarmData", "fireEmployeeByUUID", npcUuid);
-            
-            // 清除肉铺记录
-            clearClientSideRecordsByUUID("com.xiaoliang.simukraft.client.gui.CommercialBuildingClientData", "fireEmployeeByUUID", npcUuid);
-            
-            // 清除农田盒记�?
-            clearClientSideRecordsByUUID("com.xiaoliang.simukraft.client.gui.FarmlandData", "fireEmployeeByUUID", npcUuid);
-        } catch (Exception e) {
-            // 静默处理错误
-        }
-    }
-    
-    @OnlyIn(Dist.CLIENT)
-    private static void setClientSideRecordByUUIDOnly(UUID npcUuid, net.minecraft.core.BlockPos pos, net.minecraft.world.level.block.Block block) {
-        try {
-            var minecraft = net.minecraft.client.Minecraft.getInstance();
-            
-            if (block == com.xiaoliang.simukraft.init.ModBlocks.BUILD_BOX.get()) {
-                // 设置建筑盒记�?
-                Class<?> buildBoxDataClass = Class.forName("com.xiaoliang.simukraft.client.gui.BuildBoxData");
-                buildBoxDataClass.getMethod("setHiredBuilder", net.minecraft.core.BlockPos.class, UUID.class)
-                    .invoke(null, pos, npcUuid);
-            } else if (block == com.xiaoliang.simukraft.init.ModBlocks.INDUSTRIAL_CONTROL_BOX.get()) {
-                // 设置工业控制箱记�?
-                // 使用默认职业类型，实际职业将在服务器端同�?
-                Class<?> industrialDataClass = Class.forName("com.xiaoliang.simukraft.client.gui.IndustrialClientData");
-                industrialDataClass.getMethod("setHiredEmployee", net.minecraft.core.BlockPos.class, UUID.class, String.class)
-                    .invoke(null, pos, npcUuid, "worker");
-            } else if (block == com.xiaoliang.simukraft.init.ModBlocks.COMMERCIAL_CONTROL_BOX.get()) {
-                // 设置商业建筑记录
-                Class<?> commercialDataClass = Class.forName("com.xiaoliang.simukraft.client.gui.CommercialClientData");
-                commercialDataClass.getMethod("setHiredEmployee", net.minecraft.core.BlockPos.class, UUID.class, String.class)
-                    .invoke(null, pos, npcUuid, "merchant");
-            } else if (block == com.xiaoliang.simukraft.init.ModBlocks.COMMERCIAL_CONTROL_BOX.get()) {
-                // 设置肉铺记录
-                Class<?> commercialDataClass = Class.forName("com.xiaoliang.simukraft.client.gui.CommercialBuildingClientData");
-                commercialDataClass.getMethod("setHiredEmployee", net.minecraft.core.BlockPos.class, UUID.class, String.class)
-                    .invoke(null, pos, npcUuid, "meat_shop");
-            } else if (block == com.xiaoliang.simukraft.init.ModBlocks.NSUK_FARMLAND_BOX.get()) {
-                // 设置农田盒记�?
-                Class<?> farmlandDataClass = Class.forName("com.xiaoliang.simukraft.client.gui.FarmlandData");
-                farmlandDataClass.getMethod("setHiredEmployee", net.minecraft.core.BlockPos.class, UUID.class)
-                    .invoke(null, pos, npcUuid);
-            }
-        } catch (Exception e) {
-            // 静默处理错误
-        }
-    }
-    
-    @OnlyIn(Dist.CLIENT)
-    private static void clearClientSideRecords(com.xiaoliang.simukraft.entity.CustomEntity npc) {
-        try {
-            // 获取NPC的UUID
-            UUID npcUuid = npc.getUUID();
-            
-            // 清除建筑盒记�?
-            clearClientSideRecordsByUUID("com.xiaoliang.simukraft.client.gui.BuildBoxData", "clearHiredBuilderByUuid", npcUuid);
-            
-            // 清除羊毛农场记录
-            clearClientSideRecordsByUUID("com.xiaoliang.simukraft.client.gui.WoolFarmData", "fireEmployeeByUUID", npcUuid);
-            
-            // 清除建材商店记录
-            clearClientSideRecordsByUUID("com.xiaoliang.simukraft.client.gui.CommercialBuildingClientData", "fireEmployeeByUUID", npcUuid);
-            
-            // 清除牛肉农场记录
-            clearClientSideRecordsByUUID("com.xiaoliang.simukraft.client.gui.BeefFarmData", "fireEmployeeByUUID", npcUuid);
-            
-            // 清除肉铺记录
-            clearClientSideRecordsByUUID("com.xiaoliang.simukraft.client.gui.CommercialBuildingClientData", "fireEmployeeByUUID", npcUuid);
-            
-            // 清除农田盒记�?
-            clearClientSideRecordsByUUID("com.xiaoliang.simukraft.client.gui.FarmlandData", "fireEmployeeByUUID", npcUuid);
-        } catch (Exception e) {
-            // 静默处理错误
-        }
-    }
-    
-    @OnlyIn(Dist.CLIENT)
-    private static void clearClientSideRecordsByUUID(String className, String methodName, UUID npcUuid) {
-        try {
-            Class<?> dataClass = Class.forName(className);
-            dataClass.getMethod(methodName, UUID.class).invoke(null, npcUuid);
-        } catch (Exception e) {
-            // 静默处理错误
-        }
-    }
-    
-    @OnlyIn(Dist.CLIENT)
-    private static void setClientSideRecord(com.xiaoliang.simukraft.entity.CustomEntity npc, net.minecraft.core.BlockPos pos, net.minecraft.world.level.block.Block block) {
-
-        try {
-            if (block == com.xiaoliang.simukraft.init.ModBlocks.BUILD_BOX.get()) {
-                // 设置建筑盒记�?
-                Class<?> buildBoxDataClass = Class.forName("com.xiaoliang.simukraft.client.gui.BuildBoxData");
-                buildBoxDataClass.getMethod("setHiredBuilder", net.minecraft.core.BlockPos.class, com.xiaoliang.simukraft.entity.CustomEntity.class)
-                    .invoke(null, pos, npc);
-            } else if (block == com.xiaoliang.simukraft.init.ModBlocks.INDUSTRIAL_CONTROL_BOX.get()) {
-                // 设置羊毛农场记录
-                Class<?> woolFarmDataClass = Class.forName("com.xiaoliang.simukraft.client.gui.WoolFarmData");
-                woolFarmDataClass.getMethod("setHiredEmployee", net.minecraft.core.BlockPos.class, com.xiaoliang.simukraft.entity.CustomEntity.class)
-                    .invoke(null, pos, npc);
-            } else if (block == com.xiaoliang.simukraft.init.ModBlocks.COMMERCIAL_CONTROL_BOX.get()) {
-                // 设置商业建筑记录
-                Class<?> commercialDataClass = Class.forName("com.xiaoliang.simukraft.client.gui.CommercialClientData");
-                commercialDataClass.getMethod("setHiredEmployee", net.minecraft.core.BlockPos.class, com.xiaoliang.simukraft.entity.CustomEntity.class, String.class)
-                    .invoke(null, pos, npc, "merchant");
-            } else if (block == com.xiaoliang.simukraft.init.ModBlocks.INDUSTRIAL_CONTROL_BOX.get()) {
-                // 设置牛肉农场记录
-                Class<?> beefFarmDataClass = Class.forName("com.xiaoliang.simukraft.client.gui.BeefFarmData");
-                beefFarmDataClass.getMethod("setHiredEmployee", net.minecraft.core.BlockPos.class, com.xiaoliang.simukraft.entity.CustomEntity.class)
-                    .invoke(null, pos, npc);
-            } else if (block == com.xiaoliang.simukraft.init.ModBlocks.COMMERCIAL_CONTROL_BOX.get()) {
-                // 设置肉铺记录
-                Class<?> commercialDataClass = Class.forName("com.xiaoliang.simukraft.client.gui.CommercialBuildingClientData");
-                commercialDataClass.getMethod("setHiredEmployee", net.minecraft.core.BlockPos.class, com.xiaoliang.simukraft.entity.CustomEntity.class, String.class)
-                    .invoke(null, pos, npc, "meat_shop");
-            } else if (block == com.xiaoliang.simukraft.init.ModBlocks.NSUK_FARMLAND_BOX.get()) {
-                // 设置农田盒记�?
-                Class<?> farmlandDataClass = Class.forName("com.xiaoliang.simukraft.client.gui.FarmlandData");
-                farmlandDataClass.getMethod("setHiredEmployee", net.minecraft.core.BlockPos.class, com.xiaoliang.simukraft.entity.CustomEntity.class)
-                    .invoke(null, pos, npc);
-            }
-        } catch (Exception e) {
-            // 静默处理错误
-        }
-    }
-
-    @OnlyIn(Dist.CLIENT)
-    private static void setClientSidePlannerRecord(com.xiaoliang.simukraft.entity.CustomEntity npc, net.minecraft.core.BlockPos pos) {
-        try {
-            // 设置规划师记�?
-            Class<?> buildBoxDataClass = Class.forName("com.xiaoliang.simukraft.client.gui.BuildBoxData");
-            buildBoxDataClass.getMethod("setHiredPlanner", net.minecraft.core.BlockPos.class, com.xiaoliang.simukraft.entity.CustomEntity.class)
-                .invoke(null, pos, npc);
-        } catch (Exception e) {
-            // 静默处理错误
-        }
-    }
-
-    @OnlyIn(Dist.CLIENT)
-    private static void setClientSidePlannerRecordByUUID(UUID npcUuid, net.minecraft.core.BlockPos pos) {
-        try {
-            // 通过UUID设置规划师记�?
-            Class<?> buildBoxDataClass = Class.forName("com.xiaoliang.simukraft.client.gui.BuildBoxData");
-            buildBoxDataClass.getMethod("setHiredPlanner", net.minecraft.core.BlockPos.class, UUID.class)
-                .invoke(null, pos, npcUuid);
-        } catch (Exception e) {
-            // 静默处理错误
-        }
-    }
 }
-

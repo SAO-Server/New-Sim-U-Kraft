@@ -1,8 +1,10 @@
 package com.xiaoliang.simukraft.network;
 
-import com.xiaoliang.simukraft.Simukraft;
+import com.xiaoliang.simukraft.client.network.ClientPacketHandlers;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.fml.DistExecutor;
 import net.minecraftforge.network.NetworkEvent;
 
 import java.util.ArrayList;
@@ -88,16 +90,10 @@ public class LogisticsSyncPacket {
 
     public void handle(Supplier<NetworkEvent.Context> ctxSupplier) {
         NetworkEvent.Context ctx = ctxSupplier.get();
-        ctx.enqueueWork(() -> {
-            // 客户端接收：通知当前打开的 GUI 更新状态
-            var mc = net.minecraft.client.Minecraft.getInstance();
-            if (mc.screen instanceof LogisticsSyncReceiver receiver) {
-                receiver.onLogisticsSync(this);
-            } else {
-                Simukraft.LOGGER.debug("[LogisticsSyncPacket] 当前屏幕不是 LogisticsSyncReceiver: {}", 
-                    (mc.screen != null ? mc.screen.getClass().getName() : "null"));
-            }
-        });
+        ctx.enqueueWork(() -> DistExecutor.unsafeRunWhenOn(
+                Dist.CLIENT,
+                () -> () -> ClientPacketHandlers.handleLogisticsSync(this)
+        ));
         ctx.setPacketHandled(true);
     }
 
