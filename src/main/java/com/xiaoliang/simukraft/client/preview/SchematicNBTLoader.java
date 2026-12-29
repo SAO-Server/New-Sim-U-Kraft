@@ -2,16 +2,19 @@ package com.xiaoliang.simukraft.client.preview;
 
 import com.xiaoliang.simukraft.Simukraft;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Vec3i;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtIo;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.Property;
 import net.minecraftforge.registries.ForgeRegistries;
 
+import javax.annotation.Nullable;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
@@ -27,35 +30,53 @@ public class SchematicNBTLoader {
     public record SchematicBlock(BlockPos pos, BlockState blockState) {
     }
 
+    public record SchematicData(List<SchematicBlock> blocks, @Nullable Vec3i size, boolean hasExplicitAir) {
+        public static final SchematicData EMPTY = new SchematicData(List.of(), null, false);
+    }
+
     public static List<SchematicBlock> loadSchematicBlocks(String filePath) {
+        return loadSchematicData(filePath).blocks();
+    }
+
+    public static SchematicData loadSchematicData(String filePath) {
         File file = new File(filePath);
         if (!file.exists()) {
             Simukraft.LOGGER.error(Component.translatable("message.preview.nbt_loader.file_not_found", filePath).getString());
-            return new ArrayList<>();
+            return SchematicData.EMPTY;
         }
 
         try (FileInputStream fis = new FileInputStream(file)) {
             CompoundTag nbtData = NbtIo.readCompressed(fis);
             Simukraft.LOGGER.info(Component.translatable("message.preview.nbt_loader.loading_file", filePath).getString());
-            return parseStructureNBT(nbtData);
+            return parseStructureData(nbtData);
         } catch (IOException e) {
             Simukraft.LOGGER.error(Component.translatable("message.preview.nbt_loader.load_failed", e.getMessage()).getString());
-            return new ArrayList<>();
+            return SchematicData.EMPTY;
         }
     }
 
     public static List<SchematicBlock> loadSchematicBlocksFromStream(InputStream inputStream) {
+        return loadSchematicDataFromStream(inputStream).blocks();
+    }
+
+    public static SchematicData loadSchematicDataFromStream(InputStream inputStream) {
         try {
             CompoundTag nbtData = NbtIo.readCompressed(Objects.requireNonNull(inputStream));
-            return parseStructureNBT(nbtData);
+            return parseStructureData(nbtData);
         } catch (IOException e) {
             Simukraft.LOGGER.error(Component.translatable("message.preview.nbt_loader.load_stream_failed", e.getMessage()).getString());
-            return new ArrayList<>();
+            return SchematicData.EMPTY;
         }
     }
 
     public static List<SchematicBlock> parseStructureNBT(CompoundTag nbtData) {
+        return parseStructureData(nbtData).blocks();
+    }
+
+    public static SchematicData parseStructureData(CompoundTag nbtData) {
         List<SchematicBlock> blocks = new ArrayList<>();
+        Vec3i size = parseStructureSize(nbtData);
+        boolean hasExplicitAir = false;
 
         Simukraft.LOGGER.info(Component.translatable("message.preview.nbt_loader.parse_start").getString());
         Simukraft.LOGGER.info(Component.translatable("message.preview.nbt_loader.nbt_keys", nbtData.getAllKeys()).getString());
@@ -137,6 +158,9 @@ public class SchematicNBTLoader {
                         }
 
                         if (state != null) {
+                            if (state.is(Blocks.AIR)) {
+                                hasExplicitAir = true;
+                            }
                             blocks.add(new SchematicBlock(new BlockPos(x, y, z), state));
                             validCount++;
                         } else {
@@ -154,13 +178,28 @@ public class SchematicNBTLoader {
         } else if (nbtData.contains("Schematic", 10)) {
             CompoundTag schematicTag = nbtData.getCompound("Schematic");
             Simukraft.LOGGER.info(Component.translatable("message.preview.nbt_loader.found_schematic_tag").getString());
-            return parseStructureNBT(schematicTag);
+            return parseStructureData(schematicTag);
         } else {
             Simukraft.LOGGER.error(Component.translatable("message.preview.nbt_loader.invalid_format").getString());
         }
 
         Simukraft.LOGGER.info(Component.translatable("message.preview.nbt_loader.parse_complete", blocks.size()).getString());
-        return blocks;
+        return new SchematicData(blocks, size, hasExplicitAir);
+    }
+
+    @Nullable
+    private static Vec3i parseStructureSize(CompoundTag nbtData) {
+        if (!nbtData.contains("size", 9)) {
+            return null;
+        }
+        ListTag sizeList = nbtData.getList("size", 3);
+        if (sizeList.size() != 3) {
+            return null;
+        }
+        int sx = sizeList.getInt(0);
+        int sy = sizeList.getInt(1);
+        int sz = sizeList.getInt(2);
+        return (sx > 0 && sy > 0 && sz > 0) ? new Vec3i(sx, sy, sz) : null;
     }
 
     private static BlockState parseBlockState(CompoundTag stateTag) {
