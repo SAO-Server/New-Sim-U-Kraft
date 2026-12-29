@@ -5,11 +5,13 @@ import com.xiaoliang.simukraft.config.ServerConfig;
 import com.xiaoliang.simukraft.entity.CustomEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.Vec3i;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.state.BlockState;
@@ -38,6 +40,7 @@ import javax.annotation.Nullable;
 @SuppressWarnings("null")
 public class ConstructionTask {
     private static final long MATERIAL_SLEEP_TICKS = 60L;
+    private static final int IMPLICIT_AIR_SCAN_BUDGET_PER_CALL = 4096;
     private static final Property<Direction> FACING_PROPERTY = requireProperty(BlockStateProperties.FACING);
     private static final Property<Direction> HORIZONTAL_FACING_PROPERTY = requireProperty(BlockStateProperties.HORIZONTAL_FACING);
     private static final Property<Direction> HOPPER_FACING_PROPERTY = requireProperty(BlockStateProperties.FACING_HOPPER);
@@ -74,6 +77,8 @@ public class ConstructionTask {
     private final List<BlockPos> controlBoxPositions;
     @Nonnull
     private final List<LayerRange> layerRanges;
+    @Nullable
+    private final ImplicitAirClearCursor implicitAirClearCursor;
     private int currentLayerRangeIndex = 0;
     @Nullable
     private ServerLevel runtimeLevel = null;
@@ -100,10 +105,17 @@ public class ConstructionTask {
         this.facing = Objects.requireNonNull(facing);
         this.displayName = Objects.requireNonNull(displayName);
         this.cost = cost;
-        this.blocksToPlace = List.copyOf(Objects.requireNonNull(loadAndParseBlocks()));
+        LoadedSchematic loadedSchematic = loadAndParseBlocks();
+        this.blocksToPlace = List.copyOf(Objects.requireNonNull(loadedSchematic.blocks()));
         this.blockIndexLookup = Map.copyOf(buildBlockIndexLookup(this.blocksToPlace));
         this.controlBoxPositions = collectControlBoxPositions(this.blocksToPlace);
         this.layerRanges = List.copyOf(buildLayerRanges(this.blocksToPlace));
+        this.implicitAirClearCursor = createImplicitAirClearCursor(
+                loadedSchematic,
+                this.startPos,
+                this.facing,
+                this.blockIndexLookup.keySet()
+        );
         this.materialCache = new BuilderMaterialCache(this.buildBoxPos);
         this.requiredWorkflowChunks = collectRequiredWorkflowChunks();
 
@@ -129,10 +141,17 @@ public class ConstructionTask {
         this.facing = tempFacing != null ? tempFacing : Direction.NORTH;
         this.displayName = Objects.requireNonNull(displayName);
         this.cost = cost;
-        this.blocksToPlace = List.copyOf(Objects.requireNonNull(loadAndParseBlocks()));
+        LoadedSchematic loadedSchematic = loadAndParseBlocks();
+        this.blocksToPlace = List.copyOf(Objects.requireNonNull(loadedSchematic.blocks()));
         this.blockIndexLookup = Map.copyOf(buildBlockIndexLookup(this.blocksToPlace));
         this.controlBoxPositions = collectControlBoxPositions(this.blocksToPlace);
         this.layerRanges = List.copyOf(buildLayerRanges(this.blocksToPlace));
+        this.implicitAirClearCursor = createImplicitAirClearCursor(
+                loadedSchematic,
+                this.startPos,
+                this.facing,
+                this.blockIndexLookup.keySet()
+        );
         this.materialCache = new BuilderMaterialCache(this.buildBoxPos);
         this.requiredWorkflowChunks = collectRequiredWorkflowChunks();
 
@@ -143,12 +162,13 @@ public class ConstructionTask {
     }
 
     @Nonnull
-    private List<BlockInfo> loadAndParseBlocks() {
+    private LoadedSchematic loadAndParseBlocks() {
         List<BlockInfo> blocks = new ArrayList<>();
 
         // 使用新的NBT加载方式
         String filePath = "simukraftbuilding/" + category + "/" + buildingName + ".nbt";
-        List<SchematicNBTLoader.SchematicBlock> schematicBlocks = SchematicNBTLoader.loadSchematicBlocks(filePath);
+        SchematicNBTLoader.SchematicData schematicData = SchematicNBTLoader.loadSchematicData(filePath);
+        List<SchematicNBTLoader.SchematicBlock> schematicBlocks = schematicData.blocks();
 
         for (SchematicNBTLoader.SchematicBlock schematicBlock : schematicBlocks) {
             BlockPos pos = Objects.requireNonNull(schematicBlock.pos());
@@ -172,7 +192,23 @@ public class ConstructionTask {
         // 按层排序，每层优先级：普通方块 > 需要支撑/重力方块 > 液体相关方块
         blocks.sort(new LayeredBlockComparator());
 
-        return blocks;
+        return new LoadedSchematic(blocks, schematicData.size(), schematicData.hasExplicitAir());
+    }
+
+    @Nullable
+    private static ImplicitAirClearCursor createImplicitAirClearCursor(@Nonnull LoadedSchematic loaded,
+                                                                       @Nonnull BlockPos startPos,
+                                                                       @Nonnull Direction facing,
+                                                                       @Nonnull Set<BlockPos> occupiedPositions) {
+        Vec3i size = loaded.size();
+        if (loaded.hasExplicitAir() || size == null || loaded.blocks().isEmpty()) {
+            return null;
+        }
+        long volume = (long) size.getX() * size.getY() * size.getZ();
+        if (volume <= 0L || occupiedPositions.size() >= volume) {
+            return null;
+        }
+        return new ImplicitAirClearCursor(size, startPos, facing, occupiedPositions);
     }
 
     /**
@@ -259,39 +295,7 @@ public class ConstructionTask {
     }
     
     private BlockPos rotatePosition(BlockPos pos) {
-        int x = pos.getX();
-        int y = pos.getY();
-        int z = pos.getZ();
-        
-        // 根据朝向进行旋转
-        switch (facing) {
-            case NORTH:
-                // 默认朝向，不旋转
-                break;
-            case EAST:
-                // 顺时针90度
-                int newX1 = -z;
-                int newZ1 = x;
-                x = newX1;
-                z = newZ1;
-                break;
-            case SOUTH:
-                // 180度
-                x = -x;
-                z = -z;
-                break;
-            case WEST:
-                // 逆时针90度（顺时针270度）
-                int newX2 = z;
-                int newZ2 = -x;
-                x = newX2;
-                z = newZ2;
-                break;
-            default:
-                break;
-        }
-        
-        return new BlockPos(x, y, z);
+        return ImplicitAirClearCursor.rotatePosition(pos.getX(), pos.getY(), pos.getZ(), facing);
     }
     
     private BlockState rotateBlockState(BlockState state) {
@@ -449,8 +453,12 @@ public class ConstructionTask {
         };
     }
 
+    private boolean hasPendingImplicitAirClear() {
+        return implicitAirClearCursor != null && !implicitAirClearCursor.isFinished();
+    }
+
     public boolean hasNextBlock() {
-        return currentBlockIndex < blocksToPlace.size();
+        return currentBlockIndex < blocksToPlace.size() || hasPendingImplicitAirClear();
     }
 
     /**
@@ -618,6 +626,23 @@ public class ConstructionTask {
     public BlockInfo getNextBlock(ServerLevel serverLevel) {
         syncCurrentLayerRangeIndex();
         while (hasNextBlock()) {
+            if (currentBlockIndex >= blocksToPlace.size()) {
+                if (serverLevel == null || implicitAirClearCursor == null) {
+                    if (implicitAirClearCursor != null) {
+                        implicitAirClearCursor.markFinished();
+                    }
+                    return null;
+                }
+                ImplicitAirClearCursor.PollResult result = pollImplicitAir(serverLevel, implicitAirClearCursor.getMaxLayerY());
+                if (result.target() != null) {
+                    return new BlockInfo(result.target().worldPos(), Blocks.AIR.defaultBlockState(), result.target().nbtPos());
+                }
+                if (result.budgetExhausted()) {
+                    return null;
+                }
+                continue;
+            }
+
             LayerRange currentLayerRange = getCurrentLayerRange();
             if (currentLayerRange != null && currentBlockIndex > currentLayerRange.endIndex()) {
                 currentLayerRangeIndex++;
@@ -625,6 +650,20 @@ public class ConstructionTask {
             }
 
             BlockInfo next = blocksToPlace.get(currentBlockIndex);
+
+            if (serverLevel != null && implicitAirClearCursor != null) {
+                int maxClearLayerY = (next.pos().getY() - startPos.getY()) - 1;
+                if (implicitAirClearCursor.hasPendingUpTo(maxClearLayerY)) {
+                    ImplicitAirClearCursor.PollResult result = pollImplicitAir(serverLevel, maxClearLayerY);
+                    if (result.target() != null) {
+                        return new BlockInfo(result.target().worldPos(), Blocks.AIR.defaultBlockState(), result.target().nbtPos());
+                    }
+                    if (result.budgetExhausted()) {
+                        return null;
+                    }
+                    continue;
+                }
+            }
 
             if (serverLevel != null && shouldSkipWithoutPlacement(serverLevel, next)) {
                 currentBlockIndex++;
@@ -852,6 +891,9 @@ public class ConstructionTask {
 
     public void markCompleted() {
         this.isCompleted = true;
+        if (implicitAirClearCursor != null) {
+            implicitAirClearCursor.markFinished();
+        }
         // 修复：释放所有强制加载的区块
         releaseForcedChunks();
 
@@ -861,6 +903,9 @@ public class ConstructionTask {
     public void cancel() {
         this.isCompleted = true;
         this.currentBlockIndex = blocksToPlace.size();
+        if (implicitAirClearCursor != null) {
+            implicitAirClearCursor.markFinished();
+        }
         // 修复：释放所有强制加载的区块
         releaseForcedChunks();
 
@@ -940,7 +985,7 @@ public class ConstructionTask {
     }
 
     public boolean isCompleted() {
-        return isCompleted || currentBlockIndex >= blocksToPlace.size();
+        return isCompleted || !hasNextBlock();
     }
 
     /**
@@ -993,6 +1038,7 @@ public class ConstructionTask {
 
     public int getProgress() {
         if (blocksToPlace.isEmpty()) return 100;
+        if (currentBlockIndex >= blocksToPlace.size() && hasPendingImplicitAirClear()) return 99;
         return (int) ((double) currentBlockIndex / blocksToPlace.size() * 100);
     }
 
@@ -1005,6 +1051,14 @@ public class ConstructionTask {
         this.currentBlockIndex = Math.max(0, Math.min(index, blocksToPlace.size()));
         this.currentLayerRangeIndex = 0;
         syncCurrentLayerRangeIndex();
+        if (implicitAirClearCursor != null) {
+            if (this.currentBlockIndex >= blocksToPlace.size()) {
+                implicitAirClearCursor.markFinished();
+            } else {
+                int resumeNbtY = Math.max(0, blocksToPlace.get(this.currentBlockIndex).pos().getY() - startPos.getY());
+                implicitAirClearCursor.seekToLayer(resumeNbtY);
+            }
+        }
     }
 
     /**
@@ -1054,6 +1108,18 @@ public class ConstructionTask {
         }
         
         return materials;
+    }
+
+    private ImplicitAirClearCursor.PollResult pollImplicitAir(@Nonnull ServerLevel serverLevel, int maxLayerY) {
+        return implicitAirClearCursor.pollNext(
+                maxLayerY,
+                serverLevel::isLoaded,
+                pos -> serverLevel.getBlockState(pos).isAir(),
+                IMPLICIT_AIR_SCAN_BUDGET_PER_CALL
+        );
+    }
+
+    private record LoadedSchematic(@Nonnull List<BlockInfo> blocks, @Nullable Vec3i size, boolean hasExplicitAir) {
     }
 
     private record LayerRange(int y, int startIndex, int endIndex) {
