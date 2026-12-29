@@ -1,8 +1,11 @@
 package com.xiaoliang.simukraft.network;
 
+import com.xiaoliang.simukraft.client.network.ClientPacketHandlers;
 import com.xiaoliang.simukraft.world.LogisticsData;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.fml.DistExecutor;
 import net.minecraftforge.network.NetworkEvent;
 
 import java.util.UUID;
@@ -80,10 +83,10 @@ public class LogisticsClientRenamePacket {
         }
 
         public static void handle(ClientRenameSyncPacket packet, Supplier<NetworkEvent.Context> ctx) {
-            ctx.get().enqueueWork(() -> {
-                // 更新客户端数据缓存
-                com.xiaoliang.simukraft.client.gui.LogisticsClientData.updateClientName(packet.clientId, packet.newName);
-            });
+            ctx.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(
+                    Dist.CLIENT,
+                    () -> () -> ClientPacketHandlers.handleLogisticsClientRenameSync(packet.clientId, packet.newName)
+            ));
             ctx.get().setPacketHandled(true);
         }
     }

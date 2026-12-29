@@ -1,7 +1,9 @@
 package com.xiaoliang.simukraft.network;
 
-import com.xiaoliang.simukraft.client.gui.BuildingListScreen;
+import com.xiaoliang.simukraft.client.network.ClientPacketHandlers;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.fml.DistExecutor;
 import net.minecraftforge.network.NetworkEvent;
 
 import java.util.ArrayList;
@@ -59,10 +61,10 @@ public record BuildingListResponsePacket(List<BuildingInfo> buildingInfos) {
 
     public static void handle(BuildingListResponsePacket packet, Supplier<NetworkEvent.Context> contextSupplier) {
         NetworkEvent.Context context = contextSupplier.get();
-        context.enqueueWork(() -> {
-            // 在客户端更新建筑列表
-            BuildingListScreen.setBuildingList(packet.buildingInfos());
-        });
+        context.enqueueWork(() -> DistExecutor.unsafeRunWhenOn(
+                Dist.CLIENT,
+                () -> () -> ClientPacketHandlers.handleBuildingListResponse(packet.buildingInfos())
+        ));
         context.setPacketHandled(true);
     }
 

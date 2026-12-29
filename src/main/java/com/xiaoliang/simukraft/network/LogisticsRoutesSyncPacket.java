@@ -1,7 +1,10 @@
 package com.xiaoliang.simukraft.network;
 
+import com.xiaoliang.simukraft.client.network.ClientPacketHandlers;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.fml.DistExecutor;
 import net.minecraftforge.network.NetworkEvent;
 
 import java.util.ArrayList;
@@ -59,12 +62,10 @@ public class LogisticsRoutesSyncPacket {
     }
 
     public void handle(Supplier<NetworkEvent.Context> ctx) {
-        ctx.get().enqueueWork(() -> {
-            var mc = net.minecraft.client.Minecraft.getInstance();
-            if (mc.screen instanceof LogisticsRoutesSyncReceiver receiver) {
-                receiver.onRoutesSynced(this);
-            }
-        });
+        ctx.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(
+                Dist.CLIENT,
+                () -> () -> ClientPacketHandlers.handleLogisticsRoutesSync(this)
+        ));
         ctx.get().setPacketHandled(true);
     }
 

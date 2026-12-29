@@ -1,7 +1,10 @@
 package com.xiaoliang.simukraft.network;
 
+import com.xiaoliang.simukraft.client.network.ClientPacketHandlers;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.fml.DistExecutor;
 import net.minecraftforge.network.NetworkEvent;
 
 import java.util.Objects;
@@ -52,32 +55,10 @@ public class SyncBuildBoxHireStatusPacket {
     }
 
     public void handle(Supplier<NetworkEvent.Context> ctx) {
-        ctx.get().enqueueWork(() -> {
-            // 在客户端更新BuildBoxData
-            net.minecraft.client.Minecraft minecraft = net.minecraft.client.Minecraft.getInstance();
-            if (minecraft.level != null) {
-                // 更新建筑师数据
-                if (builderUuid != null) {
-                    com.xiaoliang.simukraft.client.gui.BuildBoxData.setHiredBuilder(buildBoxPos, builderUuid);
-                } else {
-                    com.xiaoliang.simukraft.client.gui.BuildBoxData.clearHiredBuilder(buildBoxPos);
-                }
-                // 更新规划师数据
-                if (plannerUuid != null) {
-                    com.xiaoliang.simukraft.client.gui.BuildBoxData.setHiredPlanner(buildBoxPos, plannerUuid);
-                } else {
-                    com.xiaoliang.simukraft.client.gui.BuildBoxData.clearHiredPlanner(buildBoxPos);
-                }
-
-                // 如果当前打开的是BuildBoxScreen，刷新界面
-                if (minecraft.screen instanceof com.xiaoliang.simukraft.client.gui.BuildBoxScreen screen) {
-                    // 检查是否是同一个建筑盒
-                    if (screen.getBuildBoxPos().equals(buildBoxPos)) {
-                        screen.refreshButtonStates();
-                    }
-                }
-            }
-        });
+        ctx.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(
+                Dist.CLIENT,
+                () -> () -> ClientPacketHandlers.handleSyncBuildBoxHireStatus(buildBoxPos, builderUuid, plannerUuid)
+        ));
         ctx.get().setPacketHandled(true);
     }
 

@@ -287,16 +287,8 @@ public class ServerTickHandler {
         NPCFamilyManager.onServerStart();
         LOGGER.info("服务器启动，重置玩家睡眠状态跟踪器");
 
-        // 商业建筑工作处理器启动
-        com.xiaoliang.simukraft.job.jobs.commercialgeneric.CommercialWorkHandler.onServerStart(server);
-
-        // 工业建筑工作处理器启动
-        com.xiaoliang.simukraft.job.jobs.industrialgeneric.IndustrialWorkHandler.onServerStart(server);
-
-        // 清理农民的过期持久化数据并恢复工作状态
-        com.xiaoliang.simukraft.job.jobs.farmer.FarmerWorkService.INSTANCE.onServerStart(server.overworld());
-
-        // 清理所有NPC的休息状态
+        // 清理所有NPC的休息状态（需在 WorldEvents 调用 NPCRestHandler.onServerStart 重新加载前执行；
+        // 商业/工业/农民处理器由 WorldEvents.onServerStarting 按依赖顺序初始化）
         NPCRestHandler.stopAllResting();
         LOGGER.info("服务器启动，重置所有NPC休息状态");
     }

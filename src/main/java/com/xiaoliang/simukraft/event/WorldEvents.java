@@ -20,6 +20,7 @@ import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.event.level.BlockEvent;
 import net.minecraftforge.event.level.LevelEvent;
+import net.minecraftforge.event.server.ServerAboutToStartEvent;
 import net.minecraftforge.event.server.ServerStartingEvent;
 import net.minecraftforge.event.server.ServerStoppingEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
@@ -528,6 +529,11 @@ public class WorldEvents {
     }
 
     @SubscribeEvent
+    public static void onServerAboutToStart(ServerAboutToStartEvent event) {
+        com.xiaoliang.simukraft.job.jobs.industrialgeneric.IndustrialWorkHandler.resetRuntimeState();
+    }
+
+    @SubscribeEvent
     public static void onServerStarting(ServerStartingEvent event) {
         Simukraft.LOGGER.info("[WorldEvents] onServerStarting");
         PerformanceMonitor.reset();
@@ -535,6 +541,9 @@ public class WorldEvents {
 
         // 服务器启动时初始化SK文件缓存
         com.xiaoliang.simukraft.utils.FileUtils.initSkFileCache(event.getServer());
+
+        // 重置 ServerTickHandler 与家庭/休息运行时状态，并调度雇佣状态恢复
+        ServerTickHandler.onServerStart(event.getServer());
 
         // 服务器启动时初始化工业控制箱工作处理器（统一处理牧羊人和屠夫）
         com.xiaoliang.simukraft.job.jobs.industrialgeneric.IndustrialWorkHandler.onServerStart(event.getServer());
@@ -957,6 +966,7 @@ public class WorldEvents {
         com.xiaoliang.simukraft.building.PlacedBuildingManager.saveToWorld(event.getServer());
         com.xiaoliang.simukraft.utils.NpcChunkLoadManager.releaseAllForcedChunks(event.getServer());
         com.xiaoliang.simukraft.utils.NPCEntityLocator.clearRestoreAttemptHistory();
+        com.xiaoliang.simukraft.job.jobs.industrialgeneric.IndustrialWorkHandler.onServerStopping();
 
         Simukraft.LOGGER.info("[WorldEvents] 动物生成数据、农田盒数据、建筑结构数据已保存，NPC任务调度器已关闭");
     }

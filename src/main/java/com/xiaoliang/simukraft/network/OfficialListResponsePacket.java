@@ -1,9 +1,10 @@
 package com.xiaoliang.simukraft.network;
 
-import com.xiaoliang.simukraft.client.gui.CityOfficialScreen;
-import net.minecraft.client.Minecraft;
+import com.xiaoliang.simukraft.client.network.ClientPacketHandlers;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.fml.DistExecutor;
 import net.minecraftforge.network.NetworkEvent;
 
 import java.util.ArrayList;
@@ -41,12 +42,10 @@ public class OfficialListResponsePacket {
     }
 
     public void handle(Supplier<NetworkEvent.Context> context) {
-        context.get().enqueueWork(() -> {
-            Minecraft minecraft = Minecraft.getInstance();
-            if (minecraft.screen instanceof CityOfficialScreen screen) {
-                screen.updateOfficialList(officials);
-            }
-        });
+        context.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(
+                Dist.CLIENT,
+                () -> () -> ClientPacketHandlers.handleOfficialListResponse(officials)
+        ));
         context.get().setPacketHandled(true);
     }
 

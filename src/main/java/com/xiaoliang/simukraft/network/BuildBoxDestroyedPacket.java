@@ -1,8 +1,10 @@
 package com.xiaoliang.simukraft.network;
 
-import com.xiaoliang.simukraft.Simukraft;
+import com.xiaoliang.simukraft.client.network.ClientPacketHandlers;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.fml.DistExecutor;
 import net.minecraftforge.network.NetworkEvent;
 
 import java.util.function.Supplier;
@@ -29,26 +31,10 @@ public class BuildBoxDestroyedPacket {
     }
 
     public void handle(Supplier<NetworkEvent.Context> ctx) {
-        ctx.get().enqueueWork(() -> {
-            // 在客户端清除建筑盒的雇佣数据
-            net.minecraft.client.Minecraft minecraft = net.minecraft.client.Minecraft.getInstance();
-            if (minecraft.level != null) {
-                // 清除建筑师和规划师的雇佣数据
-                com.xiaoliang.simukraft.client.gui.BuildBoxData.clearHiredBuilder(buildBoxPos);
-                com.xiaoliang.simukraft.client.gui.BuildBoxData.clearHiredPlanner(buildBoxPos);
-
-                Simukraft.LOGGER.debug("[BuildBoxDestroyedPacket] Client cleared hire data for build box {} ", buildBoxPos);
-
-                // 如果当前打开的是BuildBoxScreen，刷新界面
-                if (minecraft.screen instanceof com.xiaoliang.simukraft.client.gui.BuildBoxScreen screen) {
-                    // 检查是否是同一个建筑盒
-                    if (screen.getBuildBoxPos().equals(buildBoxPos)) {
-                        screen.refreshButtonStates();
-                        Simukraft.LOGGER.debug("[BuildBoxDestroyedPacket] Refreshing build box screen state");
-                    }
-                }
-            }
-        });
+        ctx.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(
+                Dist.CLIENT,
+                () -> () -> ClientPacketHandlers.handleBuildBoxDestroyed(buildBoxPos)
+        ));
         ctx.get().setPacketHandled(true);
     }
 }

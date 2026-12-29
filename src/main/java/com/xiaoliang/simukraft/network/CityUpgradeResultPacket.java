@@ -1,9 +1,10 @@
 package com.xiaoliang.simukraft.network;
 
-import com.xiaoliang.simukraft.client.gui.CityUpgradeScreen;
-import net.minecraft.client.Minecraft;
+import com.xiaoliang.simukraft.client.network.ClientPacketHandlers;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.fml.DistExecutor;
 import net.minecraftforge.network.NetworkEvent;
 
 import java.util.Objects;
@@ -36,18 +37,10 @@ public class CityUpgradeResultPacket {
     }
 
     public static void handle(CityUpgradeResultPacket packet, Supplier<NetworkEvent.Context> ctx) {
-        ctx.get().enqueueWork(() -> {
-            Minecraft mc = Minecraft.getInstance();
-            Component message = packet.toComponent();
-
-            if (mc.player != null) {
-                mc.player.sendSystemMessage(message);
-            }
-
-            if (mc.screen instanceof CityUpgradeScreen screen) {
-                screen.handleUpgradeResult(packet.success, message);
-            }
-        });
+        ctx.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(
+                Dist.CLIENT,
+                () -> () -> ClientPacketHandlers.handleCityUpgradeResult(packet.success, packet.toComponent())
+        ));
         ctx.get().setPacketHandled(true);
     }
 

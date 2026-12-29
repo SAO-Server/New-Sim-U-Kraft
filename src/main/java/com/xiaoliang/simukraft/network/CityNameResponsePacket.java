@@ -1,7 +1,9 @@
 package com.xiaoliang.simukraft.network;
 
-import com.xiaoliang.simukraft.client.CityNameCache;
+import com.xiaoliang.simukraft.client.network.ClientPacketHandlers;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.fml.DistExecutor;
 import net.minecraftforge.network.NetworkEvent;
 
 import java.util.UUID;
@@ -29,10 +31,10 @@ public class CityNameResponsePacket {
 
     public static void handle(CityNameResponsePacket packet, Supplier<NetworkEvent.Context> supplier) {
         NetworkEvent.Context context = supplier.get();
-        context.enqueueWork(() -> {
-            // 客户端处理响应 - 缓存城市名称
-            CityNameCache.put(packet.cityId, packet.cityName);
-        });
+        context.enqueueWork(() -> DistExecutor.unsafeRunWhenOn(
+                Dist.CLIENT,
+                () -> () -> ClientPacketHandlers.handleCityNameResponse(packet.cityId, packet.cityName)
+        ));
         context.setPacketHandled(true);
     }
 

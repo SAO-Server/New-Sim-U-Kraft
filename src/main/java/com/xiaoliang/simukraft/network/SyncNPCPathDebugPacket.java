@@ -1,8 +1,10 @@
 package com.xiaoliang.simukraft.network;
 
-import com.xiaoliang.simukraft.client.gui.NPCPathDebugClientCache;
+import com.xiaoliang.simukraft.client.network.ClientPacketHandlers;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.fml.DistExecutor;
 import net.minecraftforge.network.NetworkEvent;
 
 import java.util.ArrayList;
@@ -89,14 +91,12 @@ public class SyncNPCPathDebugPacket {
     }
 
     public void handle(Supplier<NetworkEvent.Context> ctx) {
-        ctx.get().enqueueWork(() -> {
-            if (clear) {
-                NPCPathDebugClientCache.removePath(npcUuid);
-            } else {
-                NPCPathDebugClientCache.updatePath(npcUuid, currentIndex, nodes, nodeTypes, nodeCosts, nodeCostReasons, blocked);
-            }
-            //Simukraft.LOGGER.info("[SyncNPCPathDebugPacket] 客户端收到NPC路径调试数据: npc={}, clear={}, blocked={}, nodes={}", npcUuid, clear, blocked, nodes.size());
-        });
+        ctx.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(
+                Dist.CLIENT,
+                () -> () -> ClientPacketHandlers.handleSyncNPCPathDebug(
+                        npcUuid, currentIndex, nodes, nodeTypes, nodeCosts, nodeCostReasons, clear, blocked
+                )
+        ));
         ctx.get().setPacketHandled(true);
     }
 }

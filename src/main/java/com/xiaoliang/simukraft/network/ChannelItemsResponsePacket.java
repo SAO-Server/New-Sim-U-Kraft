@@ -1,10 +1,11 @@
 package com.xiaoliang.simukraft.network;
 
-import com.xiaoliang.simukraft.client.gui.ChannelCreateScreen;
-import net.minecraft.client.Minecraft;
+import com.xiaoliang.simukraft.client.network.ClientPacketHandlers;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.fml.DistExecutor;
 import net.minecraftforge.network.NetworkEvent;
 
 import java.util.ArrayList;
@@ -58,30 +59,10 @@ public class ChannelItemsResponsePacket {
     }
 
     public void handle(Supplier<NetworkEvent.Context> ctx) {
-        ctx.get().enqueueWork(() -> {
-            Minecraft mc = Minecraft.getInstance();
-
-            // 通知当前打开的 ChannelCreateScreen
-            if (mc.screen instanceof ChannelCreateScreenReceiver receiver) {
-                // 转换为 ChannelCreateScreen.ItemEntry 列表
-                List<ChannelCreateScreen.ItemEntry> screenItems = new ArrayList<>();
-                for (ItemEntry entry : items) {
-                    net.minecraft.resources.ResourceLocation itemLocation =
-                            net.minecraft.resources.ResourceLocation.tryParse(entry.itemId);
-                    net.minecraft.world.item.Item item = itemLocation == null
-                            ? null
-                            : net.minecraftforge.registries.ForgeRegistries.ITEMS.getValue(itemLocation);
-                    if (item != null) {
-                        net.minecraft.world.item.ItemStack stack = new net.minecraft.world.item.ItemStack(item);
-                        if (entry.nbt != null) {
-                            stack.setTag(entry.nbt);
-                        }
-                        screenItems.add(new ChannelCreateScreen.ItemEntry(stack, entry.itemId, entry.count));
-                    }
-                }
-                receiver.onChannelItemsReceived(screenItems);
-            }
-        });
+        ctx.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(
+                Dist.CLIENT,
+                () -> () -> ClientPacketHandlers.handleChannelItemsResponse(this)
+        ));
         ctx.get().setPacketHandled(true);
     }
 
@@ -116,6 +97,6 @@ public class ChannelItemsResponsePacket {
      * GUI 实现此接口以接收物品数据
      */
     public interface ChannelCreateScreenReceiver {
-        void onChannelItemsReceived(List<ChannelCreateScreen.ItemEntry> items);
+        void onChannelItemsReceived(List<com.xiaoliang.simukraft.client.gui.ChannelCreateScreen.ItemEntry> items);
     }
 }

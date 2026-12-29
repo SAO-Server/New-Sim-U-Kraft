@@ -1,8 +1,10 @@
 package com.xiaoliang.simukraft.network;
 
-import net.minecraft.client.Minecraft;
+import com.xiaoliang.simukraft.client.network.ClientPacketHandlers;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.fml.DistExecutor;
 import net.minecraftforge.network.NetworkEvent;
 
 import java.util.function.Supplier;
@@ -31,18 +33,10 @@ public class ResidentInfoResponsePacket {
     }
 
     public void handle(Supplier<NetworkEvent.Context> ctx) {
-        ctx.get().enqueueWork(() -> {
-            // 在客户端更新界面
-            Minecraft minecraft = Minecraft.getInstance();
-            
-            // 统一使用 ResidentialControlBoxScreen
-            if (minecraft.screen instanceof com.xiaoliang.simukraft.client.gui.ResidentialControlBoxScreen screen) {
-                // 检查位置是否匹配
-                if (screen.getControlBoxPos().equals(controlBoxPos)) {
-                    screen.setResidentName(residentName);
-                }
-            }
-        });
+        ctx.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(
+                Dist.CLIENT,
+                () -> () -> ClientPacketHandlers.handleResidentInfoResponse(controlBoxPos, residentName)
+        ));
         ctx.get().setPacketHandled(true);
     }
 

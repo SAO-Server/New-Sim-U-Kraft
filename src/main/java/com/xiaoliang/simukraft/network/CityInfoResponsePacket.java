@@ -1,9 +1,10 @@
 package com.xiaoliang.simukraft.network;
 
+import com.xiaoliang.simukraft.client.network.ClientPacketHandlers;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
+import net.minecraftforge.fml.DistExecutor;
 import net.minecraftforge.network.NetworkEvent;
 
 import java.util.function.Supplier;
@@ -45,35 +46,15 @@ public class CityInfoResponsePacket {
     }
 
     public static void handle(CityInfoResponsePacket message, Supplier<NetworkEvent.Context> ctx) {
-        ctx.get().enqueueWork(() -> {
-            // 只在客户端处理
-            if (ctx.get().getDirection().getReceptionSide().isClient()) {
-                handleClientSide(message);
-            }
-        });
+        ctx.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(
+                Dist.CLIENT,
+                () -> () -> ClientPacketHandlers.handleCityInfoResponse(
+                        message.cityCorePos,
+                        message.cityName,
+                        message.population,
+                        message.mayorName
+                )
+        ));
         ctx.get().setPacketHandled(true);
-    }
-
-    @OnlyIn(Dist.CLIENT)
-    private static void handleClientSide(CityInfoResponsePacket message) {
-        // 延迟加载客户端类，避免服务端编译错误
-        net.minecraft.client.Minecraft minecraft = net.minecraft.client.Minecraft.getInstance();
-        if (minecraft.player != null) {
-            try {
-                // 使用反射创建GUI实例，避免直接导入客户端类
-                Class<?> guiClass = Class.forName("com.xiaoliang.simukraft.client.gui.CityInfoScreen");
-                Object screen = guiClass.getConstructor(BlockPos.class, String.class, int.class, String.class)
-                        .newInstance(
-                                message.cityCorePos,
-                                message.cityName,
-                                message.population,
-                                message.mayorName
-                        );
-                
-                minecraft.setScreen((net.minecraft.client.gui.screens.Screen) screen);
-            } catch (Exception e) {
-                e.printStackTrace();
-            }
-        }
     }
 }

@@ -1,9 +1,10 @@
 package com.xiaoliang.simukraft.network;
 
-import com.xiaoliang.simukraft.client.gui.IndustrialControlBoxLDLibScreen;
-import net.minecraft.client.Minecraft;
+import com.xiaoliang.simukraft.client.network.ClientPacketHandlers;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.fml.DistExecutor;
 import net.minecraftforge.network.NetworkEvent;
 
 import java.util.Objects;
@@ -37,13 +38,10 @@ public class SyncRecipePacket {
     }
 
     public void handle(Supplier<NetworkEvent.Context> ctx) {
-        ctx.get().enqueueWork(() -> {
-            // 客户端处理 - 使用新的LDLib界面
-            Minecraft minecraft = Minecraft.getInstance();
-            if (minecraft.screen instanceof IndustrialControlBoxLDLibScreen screen) {
-                screen.onRecipeSyncReceived(recipeId, multiRecipe);
-            }
-        });
+        ctx.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(
+                Dist.CLIENT,
+                () -> () -> ClientPacketHandlers.handleSyncRecipe(recipeId, multiRecipe)
+        ));
         ctx.get().setPacketHandled(true);
     }
 

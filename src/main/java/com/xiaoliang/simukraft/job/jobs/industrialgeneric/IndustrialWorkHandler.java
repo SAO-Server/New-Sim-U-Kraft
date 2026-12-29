@@ -14,6 +14,7 @@ import com.xiaoliang.simukraft.utils.NPCWorkResumeCoordinator;
 import com.xiaoliang.simukraft.world.IndustrialHiredData;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
@@ -23,6 +24,7 @@ import net.minecraft.world.entity.animal.Sheep;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
 import net.minecraftforge.registries.ForgeRegistries;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -55,20 +57,35 @@ public class IndustrialWorkHandler {
     private static final Map<Path, String> BUILDING_FILE_NAME_CACHE = new ConcurrentHashMap<>();
     private static boolean dataInitialized = false;
 
-    // 性能优化：添加tick冷却，避免每tick都检查
-    private static long lastCheckTick = 0;
+    // 性能优化：按维度记录tick冷却，避免多维度互相饥饿、/time set 0 回拨或重启后冻结
+    private static final Map<ResourceKey<Level>, Long> lastCheckTicks = new ConcurrentHashMap<>();
     private static final long CHECK_INTERVAL = 20; // 每秒检查一次（20 ticks）
-    
+
+    /**
+     * 重置运行时静态缓存（用于服务器启动前、启动时、停止时清理跨存档残留）
+     */
+    public static void resetRuntimeState() {
+        dataInitialized = false;
+        lastCheckTicks.clear();
+        lastWorkTick.clear();
+        processedEndOfDay.clear();
+        BUILDING_FILE_NAME_CACHE.clear();
+        CheeseFactoryWorkController.resetRuntimeState();
+    }
+
+    /**
+     * 服务器停止时清理运行时状态
+     */
+    public static void onServerStopping() {
+        resetRuntimeState();
+    }
+
     // 添加服务器启动时的数据加载方法
     public static void onServerStart(MinecraftServer server) {
         if (server == null) return;
 
         // 重置初始化状态，确保数据重新加载
-        dataInitialized = false;
-        lastWorkTick.clear();
-        processedEndOfDay.clear();
-        BUILDING_FILE_NAME_CACHE.clear();
-        CheeseFactoryWorkController.resetRuntimeState();
+        resetRuntimeState();
 
         // 初始化工业建筑配置管理器
         IndustrialBuildingManager.init(server);
@@ -77,18 +94,35 @@ public class IndustrialWorkHandler {
     }
 
     /**
+     * 按维度判断是否到达下一次检查间隔；若发生时间回拨（如 /time set 0），立即放行并重新对齐基准。
+     */
+    static boolean shouldRunCheck(ResourceKey<Level> dimension, long gameTime) {
+        if (dimension == null) {
+            return false;
+        }
+        Long previousTick = lastCheckTicks.get(dimension);
+        if (previousTick != null) {
+            long delta = gameTime - previousTick;
+            if (delta >= 0 && delta < CHECK_INTERVAL) {
+                return false;
+            }
+        }
+        lastCheckTicks.put(dimension, gameTime);
+        return true;
+    }
+
+    /**
      * 处理工业建筑的工作刻
      */
     public static void handleDailyWork(ServerLevel level) {
         if (level == null) return;
 
-        // 性能优化：检查tick冷却
+        // 性能优化：按维度检查tick冷却并处理负时间差
         long gameTime = level.getDayTime();
 
-        if (gameTime - lastCheckTick < CHECK_INTERVAL) {
+        if (!shouldRunCheck(level.dimension(), gameTime)) {
             return; // 冷却中，跳过检查
         }
-        lastCheckTick = gameTime;
 
         // 确保数据已加载
         if (!dataInitialized) {

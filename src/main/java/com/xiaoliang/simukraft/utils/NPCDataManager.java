@@ -37,9 +37,9 @@ public class NPCDataManager {
     }
 
     private static final Map<String, JobDataCache> jobDataCache = new ConcurrentHashMap<>();
-    private static final Map<UUID, String> npcNameCache = new ConcurrentHashMap<>();
+    private static final Map<UUID, NameDataCache> npcNameCache = new ConcurrentHashMap<>();
     private static final Map<UUID, SkillDataCache> skillDataCache = new ConcurrentHashMap<>();
-    private static long lastCacheCleanTime = System.currentTimeMillis();
+    private static volatile long lastCacheCleanTime = System.currentTimeMillis();
     private static final long CACHE_CLEAN_INTERVAL = 60000L;
     private static final long CACHE_ENTRY_TTL = 300000L;
 
@@ -64,7 +64,25 @@ public class NPCDataManager {
         }
 
         boolean isExpired() {
-            return System.currentTimeMillis() - timestamp > CACHE_ENTRY_TTL;
+            return isExpired(System.currentTimeMillis());
+        }
+
+        boolean isExpired(long currentTime) {
+            return currentTime - timestamp > CACHE_ENTRY_TTL;
+        }
+    }
+
+    private static final class NameDataCache {
+        final String name;
+        final long timestamp;
+
+        NameDataCache(String name, long timestamp) {
+            this.name = name;
+            this.timestamp = timestamp;
+        }
+
+        boolean isExpired(long currentTime) {
+            return currentTime - timestamp > CACHE_ENTRY_TTL;
         }
     }
 
@@ -80,7 +98,11 @@ public class NPCDataManager {
         }
 
         boolean isExpired() {
-            return System.currentTimeMillis() - timestamp > CACHE_ENTRY_TTL;
+            return isExpired(System.currentTimeMillis());
+        }
+
+        boolean isExpired(long currentTime) {
+            return currentTime - timestamp > CACHE_ENTRY_TTL;
         }
     }
 
@@ -124,13 +146,16 @@ public class NPCDataManager {
     }
 
     private static void cleanExpiredCache() {
-        long currentTime = System.currentTimeMillis();
+        cleanExpiredCache(System.currentTimeMillis());
+    }
+
+    static void cleanExpiredCache(long currentTime) {
         if (currentTime - lastCacheCleanTime < CACHE_CLEAN_INTERVAL) return;
 
         lastCacheCleanTime = currentTime;
-        jobDataCache.entrySet().removeIf(entry -> entry.getValue().isExpired());
-        npcNameCache.entrySet().removeIf(entry -> currentTime - lastCacheCleanTime > CACHE_ENTRY_TTL);
-        skillDataCache.entrySet().removeIf(entry -> entry.getValue().isExpired());
+        jobDataCache.entrySet().removeIf(entry -> entry.getValue().isExpired(currentTime));
+        npcNameCache.entrySet().removeIf(entry -> entry.getValue().isExpired(currentTime));
+        skillDataCache.entrySet().removeIf(entry -> entry.getValue().isExpired(currentTime));
     }
 
     private static Path getWorldPath(MinecraftServer server) {
@@ -1106,7 +1131,26 @@ public class NPCDataManager {
      * 鏇存柊NPC鍚嶇О缂撳瓨
      */
     public static void updateNPCNameCache(UUID uuid, String newName) {
-        npcNameCache.put(uuid, newName);
+        updateNPCNameCache(uuid, newName, System.currentTimeMillis());
+    }
+
+    static void updateNPCNameCache(UUID uuid, String newName, long timestamp) {
+        if (uuid == null || newName == null) {
+            return;
+        }
+        npcNameCache.put(uuid, new NameDataCache(newName, timestamp));
+    }
+
+    static String getCachedNPCName(UUID uuid) {
+        NameDataCache entry = uuid != null ? npcNameCache.get(uuid) : null;
+        return entry != null ? entry.name : null;
+    }
+
+    static void resetCacheForTest(long initialCleanTime) {
+        jobDataCache.clear();
+        npcNameCache.clear();
+        skillDataCache.clear();
+        lastCacheCleanTime = initialCleanTime;
     }
 
     /**
@@ -1497,7 +1541,7 @@ public class NPCDataManager {
                     String skinPath = npcObj.has("skin") ? npcObj.get("skin").getAsString() : "";
                     npcData.put(uuid, new NPCBasicData(name, cityId, skinPath));
                     if (name != null && !name.isEmpty()) {
-                        npcNameCache.put(uuid, name);
+                        updateNPCNameCache(uuid, name);
                     }
                 } catch (IllegalArgumentException ignored) {
                 }

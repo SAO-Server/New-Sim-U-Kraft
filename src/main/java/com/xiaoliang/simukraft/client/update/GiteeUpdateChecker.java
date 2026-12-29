@@ -41,6 +41,11 @@ public class GiteeUpdateChecker {
     }
 
     public CompletableFuture<UpdateInfo> checkForUpdates() {
+        if (!UpdateHandler.AUTO_UPDATE_ENABLED) {
+            this.latestUpdate = null;
+            return CompletableFuture.completedFuture(null);
+        }
+
         CompletableFuture<UpdateInfo> future = new CompletableFuture<>();
 
         if (checkInProgress) {

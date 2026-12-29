@@ -1,12 +1,12 @@
 package com.xiaoliang.simukraft.network;
 
-import com.xiaoliang.simukraft.client.NPCResidenceCache;
+import com.xiaoliang.simukraft.client.network.ClientPacketHandlers;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.fml.DistExecutor;
 import net.minecraftforge.network.NetworkEvent;
 
 import java.util.function.Supplier;
-
-import com.xiaoliang.simukraft.client.NPCResidenceCache;
 
 /**
  * NPC居住信息响应网络包（服务器 -> 客户端）
@@ -36,10 +36,10 @@ public class NPCResidenceResponsePacket {
     }
 
     public void handle(Supplier<NetworkEvent.Context> ctx) {
-        ctx.get().enqueueWork(() -> {
-            // 在客户端缓存NPC居住信息
-            NPCResidenceCache.setResidenceInfo(npcName, hasResidence, position);
-        });
+        ctx.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(
+                Dist.CLIENT,
+                () -> () -> ClientPacketHandlers.handleNPCResidenceResponse(npcName, hasResidence, position)
+        ));
         ctx.get().setPacketHandled(true);
     }
 

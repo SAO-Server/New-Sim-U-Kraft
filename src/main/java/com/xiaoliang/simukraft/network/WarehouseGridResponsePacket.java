@@ -1,9 +1,11 @@
 package com.xiaoliang.simukraft.network;
 
-import net.minecraft.client.Minecraft;
+import com.xiaoliang.simukraft.client.network.ClientPacketHandlers;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.world.item.ItemStack;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.fml.DistExecutor;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -69,13 +71,10 @@ public class WarehouseGridResponsePacket {
     }
 
     public void handle(Supplier<net.minecraftforge.network.NetworkEvent.Context> ctx) {
-        ctx.get().enqueueWork(() -> {
-            var screen = Minecraft.getInstance().screen;
-
-            if (screen instanceof com.xiaoliang.simukraft.client.gui.WarehouseGridContainerScreen containerScreen) {
-                containerScreen.receiveItems(items, containerPositions, actualCounts);
-            }
-        });
+        ctx.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(
+                Dist.CLIENT,
+                () -> () -> ClientPacketHandlers.handleWarehouseGridResponse(items, containerPositions, actualCounts)
+        ));
         ctx.get().setPacketHandled(true);
     }
 

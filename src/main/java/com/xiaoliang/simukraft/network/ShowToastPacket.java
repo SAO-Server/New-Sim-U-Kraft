@@ -1,10 +1,10 @@
 package com.xiaoliang.simukraft.network;
 
-import com.xiaoliang.simukraft.Simukraft;
-import com.xiaoliang.simukraft.client.ClientToastHUDOverlay;
-import net.minecraft.client.Minecraft;
+import com.xiaoliang.simukraft.client.network.ClientPacketHandlers;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.fml.DistExecutor;
 import net.minecraftforge.network.NetworkEvent;
 
 import java.util.Objects;
@@ -29,17 +29,10 @@ public class ShowToastPacket {
     }
     
     public static void handle(ShowToastPacket packet, Supplier<NetworkEvent.Context> context) {
-        context.get().enqueueWork(() -> {
-            // 在客户端处理，显示toast
-            Minecraft mc = Minecraft.getInstance();
-            var player = mc.player;
-            if (player != null) {
-                ClientToastHUDOverlay.showToast(packet.toastType, packet.upgradeLevel, player.getUUID());
-                Simukraft.LOGGER.debug("[ShowToastPacket] Received: type={}, upgradeLevel={}, player={}", packet.toastType, packet.upgradeLevel, player.getName().getString());
-            } else {
-                Simukraft.LOGGER.debug("[ShowToastPacket] Received but player is null: {}", packet.toastType);
-            }
-        });
+        context.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(
+                Dist.CLIENT,
+                () -> () -> ClientPacketHandlers.handleShowToast(packet.toastType, packet.upgradeLevel)
+        ));
         context.get().setPacketHandled(true);
     }
     

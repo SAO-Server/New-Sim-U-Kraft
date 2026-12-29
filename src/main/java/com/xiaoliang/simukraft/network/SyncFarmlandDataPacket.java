@@ -1,10 +1,13 @@
 package com.xiaoliang.simukraft.network;
 
 import com.xiaoliang.simukraft.Simukraft;
+import com.xiaoliang.simukraft.client.network.ClientPacketHandlers;
 import com.xiaoliang.simukraft.farmland.FarmlandPlot;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.fml.DistExecutor;
 import net.minecraftforge.network.NetworkDirection;
 import net.minecraftforge.network.NetworkEvent;
 
@@ -140,29 +143,17 @@ public class SyncFarmlandDataPacket {
 
         public static void handle(Response packet, Supplier<NetworkEvent.Context> supplier) {
             NetworkEvent.Context context = supplier.get();
-            context.enqueueWork(() -> {
-                Simukraft.LOGGER.debug("[SyncFarmlandDataPacket.Response] received data for {} - Farmer: {}, Crop: {}, Area: {}",
-                        packet.farmlandBoxPos, packet.hiredFarmerUuid != null ? "yes" : "no", packet.selectedCrop, packet.selectedArea);
-
-                // 在客户端更新数据
-                com.xiaoliang.simukraft.client.gui.FarmlandData.setHiredFarmerFromServer(
-                        packet.farmlandBoxPos,
-                        packet.hiredFarmerUuid,
-                        packet.npcName
-                );
-                com.xiaoliang.simukraft.client.gui.FarmlandData.setSelectedCropFromServer(
-                        packet.farmlandBoxPos,
-                        packet.selectedCrop
-                );
-                com.xiaoliang.simukraft.client.gui.FarmlandData.setSelectedAreaFromServer(
-                        packet.farmlandBoxPos,
-                        packet.selectedArea
-                );
-                com.xiaoliang.simukraft.client.gui.FarmlandData.setSelectedPlotFromServer(
-                        packet.farmlandBoxPos,
-                        packet.selectedPlot
-                );
-            });
+            context.enqueueWork(() -> DistExecutor.unsafeRunWhenOn(
+                    Dist.CLIENT,
+                    () -> () -> ClientPacketHandlers.handleSyncFarmlandDataResponse(
+                            packet.farmlandBoxPos,
+                            packet.hiredFarmerUuid,
+                            packet.npcName,
+                            packet.selectedCrop,
+                            packet.selectedArea,
+                            packet.selectedPlot
+                    )
+            ));
             context.setPacketHandled(true);
         }
     }

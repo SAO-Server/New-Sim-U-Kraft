@@ -1,7 +1,10 @@
 package com.xiaoliang.simukraft.network;
 
+import com.xiaoliang.simukraft.client.network.ClientPacketHandlers;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.fml.DistExecutor;
 import net.minecraftforge.network.NetworkEvent;
 
 import java.util.ArrayList;
@@ -44,19 +47,10 @@ public class CityControlBoxesResponsePacket {
     }
 
     public void handle(Supplier<NetworkEvent.Context> ctx) {
-        ctx.get().enqueueWork(() -> {
-            // 通知当前打开的界面
-            net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
-            if (mc.screen instanceof CityControlBoxesReceiver receiver) {
-                receiver.onCityControlBoxesReceived(this.controlBoxes);
-            } else {
-                // 使用静态实例通知 CityMapCanvas
-                com.xiaoliang.simukraft.client.gui.map.CityMapCanvas canvas = com.xiaoliang.simukraft.client.gui.map.CityMapCanvas.getCurrentInstance();
-                if (canvas != null) {
-                    canvas.onCityControlBoxesReceived(this.controlBoxes);
-                }
-            }
-        });
+        ctx.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(
+                Dist.CLIENT,
+                () -> () -> ClientPacketHandlers.handleCityControlBoxesResponse(this.controlBoxes)
+        ));
         ctx.get().setPacketHandled(true);
     }
 

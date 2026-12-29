@@ -1,7 +1,10 @@
 package com.xiaoliang.simukraft.network;
 
+import com.xiaoliang.simukraft.client.network.ClientPacketHandlers;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.fml.DistExecutor;
 import net.minecraftforge.network.NetworkEvent;
 
 import java.util.ArrayList;
@@ -45,12 +48,10 @@ public class SyncLogisticsClientDataPacket {
     }
 
     public void handle(Supplier<NetworkEvent.Context> ctx) {
-        ctx.get().enqueueWork(() -> {
-            // 客户端接收数据，缓存到 ClientConnectionData
-            com.xiaoliang.simukraft.client.gui.ClientConnectionData.updateClientData(
-                    blockPos, clientId, containerPositions
-            );
-        });
+        ctx.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(
+                Dist.CLIENT,
+                () -> () -> ClientPacketHandlers.handleSyncLogisticsClientData(blockPos, clientId, containerPositions)
+        ));
         ctx.get().setPacketHandled(true);
     }
 

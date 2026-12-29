@@ -1,11 +1,13 @@
 package com.xiaoliang.simukraft.network;
 
-import com.xiaoliang.simukraft.client.gui.CommercialClientData;
+import com.xiaoliang.simukraft.client.network.ClientPacketHandlers;
 import com.xiaoliang.simukraft.world.CommercialHiredData;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.fml.DistExecutor;
 import net.minecraftforge.network.NetworkDirection;
 import net.minecraftforge.network.NetworkEvent;
 
@@ -78,37 +80,10 @@ public class SyncBuildingMaterialStockPacket {
     }
 
     public static void handle(SyncBuildingMaterialStockPacket packet, Supplier<NetworkEvent.Context> ctx) {
-        ctx.get().enqueueWork(() -> {
-            // 客户端处理
-            if (ctx.get().getDirection().getReceptionSide().isClient()) {
-                // 更新客户端库存数据
-                for (Map.Entry<String, StockData> entry : packet.stockDataMap.entrySet()) {
-                    StockData data = entry.getValue();
-                    // 使用 CommercialClientData 存储库存数据 - 使用完整的构造函数
-                    CommercialHiredData.StockInfo stockInfo = new CommercialHiredData.StockInfo(
-                        data.itemId,
-                        data.currentStock,
-                        data.maxStock,
-                        data.lastRestockTime,
-                        0, // dailyBoughtAmount
-                        data.restockAmount // maxBuyAmount (这里用restockAmount作为maxBuyAmount)
-                    );
-                    CommercialClientData.updateStock(packet.pos, data.itemId, stockInfo);
-                }
-
-                // 通知当前打开的购买界面更新库存显示
-                net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
-                if (mc.screen instanceof com.xiaoliang.simukraft.client.gui.CommercialBuyScreen) {
-                    com.xiaoliang.simukraft.client.gui.CommercialBuyScreen screen =
-                        (com.xiaoliang.simukraft.client.gui.CommercialBuyScreen) mc.screen;
-                    screen.onStockSyncReceived();
-                } else if (mc.screen instanceof com.xiaoliang.simukraft.client.gui.CommercialSellScreen) {
-                    com.xiaoliang.simukraft.client.gui.CommercialSellScreen screen =
-                        (com.xiaoliang.simukraft.client.gui.CommercialSellScreen) mc.screen;
-                    screen.onStockSyncReceived();
-                }
-            }
-        });
+        ctx.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(
+                Dist.CLIENT,
+                () -> () -> ClientPacketHandlers.handleSyncBuildingMaterialStock(packet.pos, packet.stockDataMap)
+        ));
         ctx.get().setPacketHandled(true);
     }
 

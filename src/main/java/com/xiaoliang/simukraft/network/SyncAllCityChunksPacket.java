@@ -1,7 +1,9 @@
 package com.xiaoliang.simukraft.network;
 
-import com.xiaoliang.simukraft.client.ClientCityChunkData;
+import com.xiaoliang.simukraft.client.network.ClientPacketHandlers;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.fml.DistExecutor;
 import net.minecraftforge.network.NetworkEvent;
 
 import java.util.*;
@@ -49,17 +51,10 @@ public class SyncAllCityChunksPacket {
     }
 
     public static void handle(SyncAllCityChunksPacket message, Supplier<NetworkEvent.Context> ctx) {
-        ctx.get().enqueueWork(() -> {
-            if (ctx.get().getDirection().getReceptionSide().isClient()) {
-                ClientCityChunkData ccd = ClientCityChunkData.getInstance();
-                // 使用服务端发送的当前城市ID，而不是客户端缓存的
-                UUID cityId = message.currentCityId;
-                if (cityId != null && cityId.equals(new UUID(0, 0))) {
-                    cityId = null;
-                }
-                ccd.updateAllCityChunks(cityId, message.allCityChunks);
-            }
-        });
+        ctx.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(
+                Dist.CLIENT,
+                () -> () -> ClientPacketHandlers.handleSyncAllCityChunks(message.currentCityId, message.allCityChunks)
+        ));
         ctx.get().setPacketHandled(true);
     }
 }
