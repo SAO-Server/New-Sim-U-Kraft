@@ -149,9 +149,7 @@ public class WorldEvents {
                 ServerPlayer player = level.getServer().getPlayerList().getPlayer(playerId);
                 if (player != null && player.level() == level) {
                     // 播放收钱音效
-                    level.playSound(
-                        null,
-                        player.blockPosition(),
+                    player.playNotifySound(
                         ModSoundEvents.MONEY_COLLECT.get(),
                         SoundSource.PLAYERS,
                         1.0F,
@@ -399,9 +397,7 @@ public class WorldEvents {
         for (ServerPlayer player : level.getServer().getPlayerList().getPlayers()) {
             if (player.level() == level) {
                 // 先播放鸡鸣叫音效
-                level.playSound(
-                    null,
-                    player.blockPosition(),
+                player.playNotifySound(
                     ModSoundEvents.PLAYER_WAKE_UP.get(),
                     SoundSource.PLAYERS,
                     1.0F,

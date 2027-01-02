@@ -7,6 +7,7 @@ import com.xiaoliang.simukraft.entity.ai.IdleNearbyStrollGoal;
 import com.xiaoliang.simukraft.entity.ai.NPCBoundaryManager;
 import com.xiaoliang.simukraft.init.ModBlocks;
 import com.xiaoliang.simukraft.utils.NPCDataManager;
+import com.xiaoliang.simukraft.utils.NPCTeleportEffects;
 import com.xiaoliang.simukraft.utils.NPCVoiceManager;
 import com.xiaoliang.simukraft.utils.NameManager;
 import com.xiaoliang.simukraft.utils.ResidentManager;
@@ -943,8 +944,11 @@ public class CustomEntity extends PathfinderMob {
 
             // 处理传送倒计时
             if (teleportCountdown > 0) {
-                if (hireArrivalTeleportActive && targetPos != null && this.tickCount % 2 == 0 && this.level() instanceof ServerLevel serverLevel) {
-                    spawnHireArrivalParticles(serverLevel, targetPos, false);
+                if (hireArrivalTeleportActive && targetPos != null && this.tickCount % 4 == 0) {
+                    gatherHireArrival(targetPos, 4);
+                }
+                if (!hireArrivalTeleportActive) {
+                    NPCTeleportEffects.gather(this, teleportCountdown, WORK_TELEPORT_COUNTDOWN);
                 }
                 teleportCountdown--;
                 if (teleportCountdown <= 0) {
@@ -953,13 +957,13 @@ public class CustomEntity extends PathfinderMob {
             }
 
             if (hireArrivalRevealDelay > 0 && hireArrivalEffectPos != null && this.level() instanceof ServerLevel serverLevel) {
-                if (this.tickCount % 2 == 0) {
-                    spawnHireArrivalParticles(serverLevel, hireArrivalEffectPos, false);
+                if (this.tickCount % 3 == 0) {
+                    gatherHireArrival(hireArrivalEffectPos, 9);
                 }
                 hireArrivalRevealDelay--;
                 if (hireArrivalRevealDelay <= 0) {
                     this.setInvisible(false);
-                    spawnHireArrivalParticles(serverLevel, hireArrivalEffectPos, true);
+                    NPCTeleportEffects.arriveHired(this);
                     safePlayArrivalVoice(serverLevel, hireArrivalEffectPos);
                     hireArrivalEffectPos = null;
                 }
@@ -981,7 +985,7 @@ public class CustomEntity extends PathfinderMob {
         // 处理传送粒子效果
         if (teleportParticleTimer > 0) {
             teleportParticleTimer--;
-            spawnTeleportParticles();
+            NPCTeleportEffects.afterglow(this, teleportParticleTimer);
         }
 
         // 处理门交互 - NPC可以自动开关门
@@ -1116,17 +1120,15 @@ public class CustomEntity extends PathfinderMob {
                         addBuilderXpForBlock(serverLevel.getServer());
 
                         // 添加白烟粒子效果
-                        for(int i = 0; i < 5; i++) {
-                            serverLevel.sendParticles(
-                                    ParticleTypes.CLOUD,
-                                    targetPos.getX() + 0.5,
-                                    targetPos.getY() + 0.1 + i * 0.2,
-                                    targetPos.getZ() + 0.5,
-                                    1,
-                                    0, 0.1, 0,
-                                    0.02
-                            );
-                        }
+                        serverLevel.sendParticles(
+                                ParticleTypes.CLOUD,
+                                targetPos.getX() + 0.5,
+                                targetPos.getY() + 0.5,
+                                targetPos.getZ() + 0.5,
+                                5,
+                                0.25, 0.25, 0.25,
+                                0.02
+                        );
 
                         // 更新进度
                         constructionProgress = constructionTask.getProgress();
@@ -1351,34 +1353,21 @@ public class CustomEntity extends PathfinderMob {
                 //npcId, npcName, skinName, genderStr, this.getUUID(), this.cityId, npcAge, this.isSick, npcLifespan);
     }
 
-    private void spawnTeleportParticles() {
-        if (this.level().isClientSide) return;
+    private int aiRestoreDelay = -1; // AI恢复延迟计数器
 
-        ServerLevel serverLevel = (ServerLevel) this.level();
-        Vec3 pos = this.position();
-        net.minecraft.util.RandomSource random = this.random;
+    /** 一次移动超过这个距离（格）就是传送，走路和跑步远达不到。 */
+    private static final double SNAP_DISTANCE = 3.0D;
 
-        // 在1格方块范围内生成粒子
-        for (int i = 0; i < 15; i++) {
-            double x = pos.x + (random.nextDouble() - 0.5) * 0.8;
-            // 降低粒子高度：从NPC头顶上方1.5格到3.5格的高度生成粒子
-            double y = pos.y + 0.0 + random.nextDouble() * 2.5;
-            double z = pos.z + (random.nextDouble() - 0.5) * 0.8;
-
-            // 加快下落速度，让粒子下落更迅速
-            double motionY = -0.5 - random.nextDouble() * 0.10;
-
-            serverLevel.sendParticles(
-                    ParticleTypes.PORTAL,
-                    x, y, z,
-                    1,
-                    0, motionY, 0,
-                    0.1
-            );
+    /** 客户端收到新位置时，传送直接出现在目的地；原版会用三刻把身体平移过去，看起来像贴着地图滑行。 */
+    @Override
+    public void lerpTo(double x, double y, double z, float yRot, float xRot, int steps, boolean teleport) {
+        super.lerpTo(x, y, z, yRot, xRot, steps, teleport);
+        if (this.distanceToSqr(x, y, z) > SNAP_DISTANCE * SNAP_DISTANCE) {
+            this.lerpSteps = 0;
+            this.moveTo(x, y, z, yRot, xRot);
+            this.yBodyRot = this.yBodyRotO = yRot;
         }
     }
-
-    private int aiRestoreDelay = -1; // AI恢复延迟计数器
 
     private void performTeleport() {
         if (targetPos != null) {
@@ -1391,8 +1380,8 @@ public class CustomEntity extends PathfinderMob {
             this.setYHeadRot(0);
             this.setYBodyRot(0);
 
-            // 普通传送保留原粒子；首次雇佣到岗使用工程方块上的显现特效。
-            this.teleportParticleTimer = hireArrivalTeleport ? -1 : 120;
+            // 普通传送在两端播放离开和到达效果；首次雇佣到岗先隐身，等光点聚拢后再播放到达效果。
+            this.teleportParticleTimer = hireArrivalTeleport ? -1 : NPCTeleportEffects.AFTERGLOW_TICKS;
 
             // 执行传送
             Vec3 target = new Vec3(
@@ -1400,7 +1389,14 @@ public class CustomEntity extends PathfinderMob {
                     targetPos.getY() + 1.0,
                     targetPos.getZ() + 0.5
             );
+            if (!hireArrivalTeleport) {
+                NPCTeleportEffects.depart(this);
+            }
             this.teleportTo(target.x, target.y, target.z);
+            this.hasImpulse = true; // 下一刻就把新位置发给客户端，不等定时同步，身体才和光同时到
+            if (!hireArrivalTeleport) {
+                NPCTeleportEffects.arrive(this);
+            }
 
             // 保存目标位置用于事件触发
             BlockPos savedTargetPos = targetPos;
@@ -1591,12 +1587,15 @@ public class CustomEntity extends PathfinderMob {
         }
     }
 
+    /** 普通工作传送的倒计时（tick），3 秒。 */
+    private static final int WORK_TELEPORT_COUNTDOWN = 60;
+
     public void scheduleTeleport(BlockPos pos) {
         clearHireArrivalTeleportState();
         this.targetPos = pos;
-        this.teleportCountdown = 60; // 3秒 (60 ticks)
+        this.teleportCountdown = WORK_TELEPORT_COUNTDOWN;
         this.isWorking = true;
-        this.teleportParticleTimer = 120; // 6秒粒子效果
+        this.teleportParticleTimer = -1; // 倒计时期间由聚拢粒子表现，到达后才有余光
 
         // 立即开始停止动作
         if (!this.level().isClientSide) {
@@ -1637,6 +1636,8 @@ public class CustomEntity extends PathfinderMob {
         this.hireArrivalEffectPos = pos;
 
         if (!this.level().isClientSide) {
+            // 隐身等待期间原地不再有人影，先交代一次离开。
+            NPCTeleportEffects.depart(this);
             this.setInvisible(true);
             this.setNoAi(true);
             this.getNavigation().stop();
@@ -1937,29 +1938,9 @@ public class CustomEntity extends PathfinderMob {
         this.setInvisible(false);
     }
 
-    private void spawnHireArrivalParticles(ServerLevel level, BlockPos effectPos, boolean burst) {
-        double x = effectPos.getX() + 0.5D;
-        double y = effectPos.getY() + 1.15D;
-        double z = effectPos.getZ() + 0.5D;
-
-        level.sendParticles(
-                ParticleTypes.DRAGON_BREATH,
-                x, y, z,
-                burst ? 30 : 8,
-                burst ? 0.45D : 0.18D,
-                burst ? 0.55D : 0.25D,
-                burst ? 0.45D : 0.18D,
-                burst ? 0.05D : 0.01D
-        );
-        level.sendParticles(
-                ParticleTypes.PORTAL,
-                x, y + 0.15D, z,
-                burst ? 18 : 4,
-                burst ? 0.30D : 0.10D,
-                burst ? 0.30D : 0.08D,
-                burst ? 0.30D : 0.10D,
-                burst ? 0.08D : 0.02D
-        );
+    /** 首次到岗：落点先有光点聚拢，随后和平时一样，在光里现身。 */
+    private void gatherHireArrival(BlockPos effectPos, int count) {
+        NPCTeleportEffects.gatherHired(this, new Vec3(effectPos.getX() + 0.5D, effectPos.getY() + 1.0D, effectPos.getZ() + 0.5D), count);
     }
 
     public void setJob(String job) {

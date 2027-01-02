@@ -188,9 +188,9 @@ public class LunchBreakManager {
                 if (distance > 10.0 || (preferImmediateTeleport && distance > 3.0)) {
                     Simukraft.LOGGER.debug("[LunchBreakManager] NPC {} 午休结束后距离工作岗位{}格，直接传送回工作岗位: {}",
                         npc.getFullName(), distance, workPos);
-                    spawnTeleportParticles(npc);
+                    NPCTeleportEffects.depart(npc);
                     npc.teleportTo(workPos.getX() + 0.5, workPos.getY() + 1, workPos.getZ() + 0.5);
-                    spawnTeleportParticles(npc);
+                    NPCTeleportEffects.arrive(npc);
                     restoreWorkStatus(npc, npcId, previousWorkStatus, previousJob, level);
                 } else if (distance > 3.0) {
                     Simukraft.LOGGER.debug("[LunchBreakManager] NPC {} 午休结束后开始寻路返回工作岗位: {}",
@@ -315,20 +315,6 @@ public class LunchBreakManager {
         lunchBreakPreviousJob.remove(npcId);
         if (clearRuntimeWorkPos) {
             lunchBreakWorkPositions.remove(npcId);
-        }
-    }
-
-    private static void spawnTeleportParticles(CustomEntity npc) {
-        if (npc.level() instanceof ServerLevel serverLevel) {
-            for (int i = 0; i < 20; i++) {
-                serverLevel.sendParticles(
-                    net.minecraft.core.particles.ParticleTypes.PORTAL,
-                    npc.getX(), npc.getY() + 1.0, npc.getZ(),
-                    1,
-                    0.5, 0.5, 0.5,
-                    0.1
-                );
-            }
         }
     }
 

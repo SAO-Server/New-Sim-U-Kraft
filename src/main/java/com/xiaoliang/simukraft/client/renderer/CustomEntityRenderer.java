@@ -1,6 +1,7 @@
 package com.xiaoliang.simukraft.client.renderer;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.xiaoliang.simukraft.client.ModModelLayers;
 import com.xiaoliang.simukraft.client.model.CustomEntityModel;
 import com.xiaoliang.simukraft.entity.CustomEntity;
@@ -9,21 +10,48 @@ import com.xiaoliang.simukraft.utils.SkinManager;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
+import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.MobRenderer;
 import net.minecraft.client.renderer.entity.layers.ItemInHandLayer;
+import net.minecraft.client.renderer.entity.layers.RenderLayer;
+import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraftforge.client.model.pipeline.VertexConsumerWrapper;
 import org.joml.Matrix4f;
 
 import javax.annotation.Nonnull;
+import javax.annotation.Nullable;
 
 @SuppressWarnings("null")
 public class CustomEntityRenderer extends MobRenderer<CustomEntity, CustomEntityModel<CustomEntity>> {
     // : 缓存两种模型，根据皮肤文件名动态切换
     private final CustomEntityModel<CustomEntity> alexModel;
     private final CustomEntityModel<CustomEntity> steveModel;
+    /** 正在画的 NPC 若在传送途中，这里是它此刻的贴图和露出的比例；渲染是单线程的，画完即还原。 */
+    @Nullable
+    private DissolvingSkin dissolving;
+    private float shown = 1.0F;
+    /** 身体整个淡入淡出，而不是逐像素成形。 */
+    private boolean fading;
+
+    /** 把画上去的一切按同一比例变透明。 */
+    private static final class Faded extends VertexConsumerWrapper {
+        private final float alpha;
+
+        private Faded(VertexConsumer parent, float alpha) {
+            super(parent);
+            this.alpha = alpha;
+        }
+
+        @Override
+        public VertexConsumer color(int red, int green, int blue, int alpha) {
+            return super.color(red, green, blue, Math.round(alpha * this.alpha));
+        }
+    }
 
     public CustomEntityRenderer(EntityRendererProvider.Context context) {
         // : 初始化时创建两种模型
@@ -31,7 +59,27 @@ public class CustomEntityRenderer extends MobRenderer<CustomEntity, CustomEntity
         this.alexModel = new CustomEntityModel<>(context.bakeLayer(ModModelLayers.CUSTOM_ENTITY), true);
         this.steveModel = new CustomEntityModel<>(context.bakeLayer(ModModelLayers.CUSTOM_ENTITY_STEVE), false);
         this.model = this.alexModel; // 默认使用Alex模型
-        this.addLayer(new ItemInHandLayer<>(this, context.getItemInHandRenderer()));
+        this.addLayer(new ItemInHandLayer<>(this, context.getItemInHandRenderer()) {
+            @Override
+            public void render(@Nonnull PoseStack poseStack, @Nonnull MultiBufferSource buffer, int packedLight, @Nonnull CustomEntity entity,
+                               float limbSwing, float limbSwingAmount, float partialTicks, float ageInTicks, float netHeadYaw, float headPitch) {
+                // 传送时，光经过手的高度后手里的东西才出现或消失。
+                if (CustomEntityRenderer.this.shown > 0.6F) {
+                    super.render(poseStack, buffer, packedLight, entity, limbSwing, limbSwingAmount, partialTicks, ageInTicks, netHeadYaw, headPitch);
+                }
+            }
+        });
+        this.addLayer(new RenderLayer<>(this) {
+            @Override
+            public void render(@Nonnull PoseStack poseStack, @Nonnull MultiBufferSource buffer, int packedLight, @Nonnull CustomEntity entity,
+                               float limbSwing, float limbSwingAmount, float partialTicks, float ageInTicks, float netHeadYaw, float headPitch) {
+                DissolvingSkin skin = CustomEntityRenderer.this.dissolving;
+                if (skin != null) {
+                    getParentModel().renderToBuffer(poseStack, buffer.getBuffer(RenderType.entityTranslucentEmissive(skin.edgeLocation)),
+                            LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, 1.0F, 1.0F, 1.0F, 1.0F);
+                }
+            }
+        });
     }
 
     @Override
@@ -67,11 +115,34 @@ public class CustomEntityRenderer extends MobRenderer<CustomEntity, CustomEntity
             return;
         }
 
+        // 传送时在光里成形或消散：贴图逐块出现，手里的东西和影子跟着身体走。
+        TeleportingBodies.Body body = TeleportingBodies.of(entity);
+        this.shown = body == null ? 1.0F : body.shown(partialTicks);
+        this.shadowStrength = this.shown;
+        if (body != null) {
+            if (this.shown <= 0.0F) {
+                return;
+            }
+            this.dissolving = body.skin(getTextureLocation(entity), partialTicks);
+            this.fading = this.dissolving == null && this.shown < 1.0F;
+            float alpha = this.shown;
+            MultiBufferSource out = this.fading ? type -> new Faded(buffer.getBuffer(type), alpha) : buffer;
+            // 光就贴着身体，夜里也照得见。
+            int lit = Math.round(12.0F * (1.0F - Math.abs(2.0F * this.shown - 1.0F)));
+            super.render(entity, entityYaw, partialTicks, poseStack, out, LightTexture.pack(Math.max(LightTexture.block(packedLight), lit), LightTexture.sky(packedLight)));
+            this.dissolving = null;
+            this.fading = false;
+            this.shown = 1.0F;
+            return;
+        }
         super.render(entity, entityYaw, partialTicks, poseStack, buffer, packedLight);
     }
 
     @Override
     public ResourceLocation getTextureLocation(@Nonnull CustomEntity entity) {
+        if (this.dissolving != null) {
+            return this.dissolving.bodyLocation;
+        }
         String skinPath = entity.getSkinPath();
         Gender gender = entity.getGender();
 
@@ -86,6 +157,12 @@ public class CustomEntityRenderer extends MobRenderer<CustomEntity, CustomEntity
         } else {
             return SkinManager.getTextureResourceLocation(SkinManager.getDefaultSkinPath(Gender.MALE));
         }
+    }
+
+    @Nullable
+    @Override
+    protected RenderType getRenderType(@Nonnull CustomEntity entity, boolean visible, boolean ghost, boolean glowing) {
+        return this.fading ? RenderType.entityTranslucent(getTextureLocation(entity)) : super.getRenderType(entity, visible, ghost, glowing);
     }
 
     @Override
@@ -183,7 +260,7 @@ public class CustomEntityRenderer extends MobRenderer<CustomEntity, CustomEntity
     @Override
     protected boolean shouldShowName(@Nonnull CustomEntity entity) {
         // 如果NPC处于不可见状态（传送中），不显示头顶标签
-        if (entity.isInvisible()) {
+        if (entity.isInvisible() || this.shown < 0.9F) {
             return false;
         }
 
