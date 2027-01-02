@@ -100,10 +100,6 @@ public FakeModularUIGuiContainer(ModularUI modularUI) {
 
 #### 3. Mixin 类
 
-**MixinScreen** (`src/main/java/com/xiaoliang/simukraft/mixin/MixinScreen.java`):
-- 阻止其他模组在 LDLib 容器屏幕上检查玩家实体
-- 解决 Inventory Tweaks 等模组在屏幕初始化时的崩溃问题
-
 **MixinForgeHooksClient** (`src/main/java/com/xiaoliang/simukraft/mixin/MixinForgeHooksClient.java`):
 - 处理 Forge 客户端钩子中的玩家实体访问
 - 防止在主菜单等环境中出现空指针异常
@@ -361,7 +357,6 @@ protected int getPreferredScale() {
 | LDLibMenuScreen | `client/gui/ldlib/LDLibMenuScreen.java` | 基类，继承 Screen |
 | FakeModularUIGuiContainer | `client/gui/ldlib/FakeModularUIGuiContainer.java` | 假的容器实现 |
 | ConfigSelectionMenuScreen | `client/gui/ldlib/ConfigSelectionMenuScreen.java` | 示例实现 |
-| MixinScreen | `mixin/MixinScreen.java` | 阻止玩家检查 |
 | MixinForgeHooksClient | `mixin/MixinForgeHooksClient.java` | Forge 钩子处理 |
 | ModMenuIntegration | `client/config/ModMenuIntegration.java` | ModMenu 集成 |
 | ConfigButtonHandler | `client/gui/ConfigButtonHandler.java` | 配置按钮处理 |
