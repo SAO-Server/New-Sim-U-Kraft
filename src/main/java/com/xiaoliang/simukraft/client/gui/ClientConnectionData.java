@@ -3,6 +3,7 @@ package com.xiaoliang.simukraft.client.gui;
 import net.minecraft.core.BlockPos;
 
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * 客户端连接数据缓存
@@ -10,7 +11,7 @@ import java.util.*;
  */
 public class ClientConnectionData {
     // 缓存每个客户端盒子的数据：blockPos -> ClientData
-    private static final Map<BlockPos, ClientData> clientDataMap = new HashMap<>();
+    private static final Map<BlockPos, ClientData> clientDataMap = new ConcurrentHashMap<>();
 
     /**
      * 客户端数据
@@ -21,7 +22,7 @@ public class ClientConnectionData {
 
         public ClientData(UUID clientId, List<BlockPos> containerPositions) {
             this.clientId = clientId;
-            this.containerPositions = new ArrayList<>(containerPositions);
+            this.containerPositions = containerPositions != null ? new ArrayList<>(containerPositions) : new ArrayList<>();
         }
 
         public UUID getClientId() {
@@ -45,6 +46,9 @@ public class ClientConnectionData {
      * 更新客户端数据
      */
     public static void updateClientData(BlockPos blockPos, UUID clientId, List<BlockPos> containerPositions) {
+        if (blockPos == null) {
+            return;
+        }
         clientDataMap.put(blockPos, new ClientData(clientId, containerPositions));
     }
 
@@ -52,14 +56,14 @@ public class ClientConnectionData {
      * 获取客户端数据
      */
     public static ClientData getClientData(BlockPos blockPos) {
-        return clientDataMap.get(blockPos);
+        return blockPos != null ? clientDataMap.get(blockPos) : null;
     }
 
     /**
      * 检查是否有容器连接
      */
     public static boolean hasConnectedContainers(BlockPos blockPos) {
-        ClientData data = clientDataMap.get(blockPos);
+        ClientData data = getClientData(blockPos);
         return data != null && data.hasContainers();
     }
 
@@ -67,7 +71,7 @@ public class ClientConnectionData {
      * 获取连接的容器数量
      */
     public static int getContainerCount(BlockPos blockPos) {
-        ClientData data = clientDataMap.get(blockPos);
+        ClientData data = getClientData(blockPos);
         return data != null ? data.getContainerCount() : 0;
     }
 
@@ -75,7 +79,7 @@ public class ClientConnectionData {
      * 获取容器位置列表
      */
     public static List<BlockPos> getContainerPositions(BlockPos blockPos) {
-        ClientData data = clientDataMap.get(blockPos);
+        ClientData data = getClientData(blockPos);
         return data != null ? data.getContainerPositions() : Collections.emptyList();
     }
 
@@ -83,7 +87,9 @@ public class ClientConnectionData {
      * 清除指定客户端盒子的数据
      */
     public static void removeClientData(BlockPos blockPos) {
-        clientDataMap.remove(blockPos);
+        if (blockPos != null) {
+            clientDataMap.remove(blockPos);
+        }
     }
 
     /**

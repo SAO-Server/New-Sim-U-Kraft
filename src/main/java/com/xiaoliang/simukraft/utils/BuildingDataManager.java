@@ -21,6 +21,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Stream;
@@ -77,8 +78,8 @@ public class BuildingDataManager {
     private static final String[] CATEGORIES = {"residential", "commercial", "industry", "public", "other"};
 
     // 建筑信息缓存 - 缓存建筑类别数据避免重复文件读取
-    private static final Map<String, List<BuildingInfo>> BUILDING_CATEGORY_CACHE = new HashMap<>();
-    private static final Map<String, BuildingInfo> BUILDING_FILE_CACHE = new HashMap<>();
+    private static final Map<String, List<BuildingInfo>> BUILDING_CATEGORY_CACHE = new ConcurrentHashMap<>();
+    private static final Map<String, BuildingInfo> BUILDING_FILE_CACHE = new ConcurrentHashMap<>();
     private static volatile boolean cacheInitialized = false;
 
     private static Path resolveProjectRoot(Path workingDir) {
@@ -134,6 +135,9 @@ public class BuildingDataManager {
     }
 
     public static List<BuildingInfo> getBuildingsByCategory(String category) {
+        if (category == null || category.isBlank()) {
+            return new ArrayList<>();
+        }
         // menglannnn: 检查缓存 - 修复缓存为空的问题
         // 如果缓存已初始化且该类别的缓存存在且不为空，直接返回
         if (cacheInitialized) {

@@ -43,10 +43,13 @@ public class ClientCityChunkData {
      * @param cityId 城市ID
      * @param chunks 区块列表
      */
-    public void updateCityChunks(UUID cityId, Set<Long> chunks) {
+    public synchronized void updateCityChunks(UUID cityId, Set<Long> chunks) {
         this.cityId = cityId;
-        this.currentCityChunks = new HashSet<>(chunks);
-        this.allCityChunks.put(cityId, new HashSet<>(chunks));
+        Set<Long> copy = chunks != null ? new HashSet<>(chunks) : new HashSet<>();
+        this.currentCityChunks = copy;
+        if (cityId != null) {
+            this.allCityChunks.put(cityId, new HashSet<>(copy));
+        }
         rebuildChunkIndexes();
     }
 
@@ -55,10 +58,18 @@ public class ClientCityChunkData {
      * @param currentCityId 当前城市ID
      * @param allChunks 所有城市的区块数据
      */
-    public void updateAllCityChunks(UUID currentCityId, Map<UUID, Set<Long>> allChunks) {
+    public synchronized void updateAllCityChunks(UUID currentCityId, Map<UUID, Set<Long>> allChunks) {
         this.cityId = currentCityId;
-        this.allCityChunks = new HashMap<>(allChunks);
-        this.currentCityChunks = new HashSet<>(allChunks.getOrDefault(currentCityId, Set.of()));
+        Map<UUID, Set<Long>> copied = new HashMap<>();
+        if (allChunks != null) {
+            for (Map.Entry<UUID, Set<Long>> entry : allChunks.entrySet()) {
+                if (entry.getKey() != null && entry.getValue() != null) {
+                    copied.put(entry.getKey(), new HashSet<>(entry.getValue()));
+                }
+            }
+        }
+        this.allCityChunks = copied;
+        this.currentCityChunks = new HashSet<>(copied.getOrDefault(currentCityId, Set.of()));
         rebuildChunkIndexes();
     }
 
@@ -66,23 +77,27 @@ public class ClientCityChunkData {
      * 获取当前城市的区块列表
      * @return 区块列表
      */
-    public Set<Long> getCurrentCityChunks() {
-        return currentCityChunks;
+    public synchronized Set<Long> getCurrentCityChunks() {
+        return new HashSet<>(currentCityChunks);
     }
 
     /**
      * 获取所有城市的区块数据
      * @return 所有城市的区块数据
      */
-    public Map<UUID, Set<Long>> getAllCityChunks() {
-        return allCityChunks;
+    public synchronized Map<UUID, Set<Long>> getAllCityChunks() {
+        Map<UUID, Set<Long>> snapshot = new HashMap<>(allCityChunks.size());
+        for (Map.Entry<UUID, Set<Long>> entry : allCityChunks.entrySet()) {
+            snapshot.put(entry.getKey(), new HashSet<>(entry.getValue()));
+        }
+        return snapshot;
     }
 
     /**
      * 获取当前城市ID
      * @return 城市ID
      */
-    public UUID getCityId() {
+    public synchronized UUID getCityId() {
         return cityId;
     }
 
@@ -91,7 +106,7 @@ public class ClientCityChunkData {
      * @param chunkLong 区块的long表示
      * @return 如果区块属于当前城市则返回true，否则返回false
      */
-    public boolean isChunkInCurrentCity(long chunkLong) {
+    public synchronized boolean isChunkInCurrentCity(long chunkLong) {
         return currentCityChunks.contains(chunkLong);
     }
 
@@ -100,7 +115,7 @@ public class ClientCityChunkData {
      * @param chunkLong 区块的long表示
      * @return 如果区块被任何城市占有则返回true，否则返回false
      */
-    public boolean isChunkOwned(long chunkLong) {
+    public synchronized boolean isChunkOwned(long chunkLong) {
         return allOwnedChunks.contains(chunkLong);
     }
 
@@ -109,7 +124,7 @@ public class ClientCityChunkData {
      * @param chunkLong 区块的long表示
      * @return 城市ID，如果区块不属于任何城市则返回null
      */
-    public UUID getChunkOwner(long chunkLong) {
+    public synchronized UUID getChunkOwner(long chunkLong) {
         return chunkOwnerIndex.get(chunkLong);
     }
 
@@ -117,22 +132,22 @@ public class ClientCityChunkData {
      * 更新所有城市核心位置数据
      * @param cores 所有城市的核心位置和名称
      */
-    public void updateAllCityCores(Map<UUID, CityCoreCacheEntry> cores) {
-        this.allCityCores = new HashMap<>(cores);
+    public synchronized void updateAllCityCores(Map<UUID, CityCoreCacheEntry> cores) {
+        this.allCityCores = cores != null ? new HashMap<>(cores) : new HashMap<>();
     }
 
     /**
      * 获取所有城市核心位置数据
      * @return 城市ID到核心位置的映射
      */
-    public Map<UUID, CityCoreCacheEntry> getAllCityCores() {
-        return allCityCores;
+    public synchronized Map<UUID, CityCoreCacheEntry> getAllCityCores() {
+        return new HashMap<>(allCityCores);
     }
 
     /**
      * 清除当前城市的区块数据
      */
-    public void clear() {
+    public synchronized void clear() {
         currentCityChunks.clear();
         allCityChunks.clear();
         allOwnedChunks.clear();

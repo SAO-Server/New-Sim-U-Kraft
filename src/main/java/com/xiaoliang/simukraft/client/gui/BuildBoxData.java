@@ -7,29 +7,46 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
 
 public class BuildBoxData {
-    private static final Map<BlockPos, UUID> hiredBuilderUuids = new HashMap<>();
-    private static final Map<BlockPos, CustomEntity> hiredBuilders = new HashMap<>();
-    private static final Map<UUID, String> npcNames = new HashMap<>(); // 存储UUID到NPC名称的映射
-    private static final Map<BlockPos, Integer> buildProgress = new HashMap<>();
+    private static final Map<BlockPos, UUID> hiredBuilderUuids = new ConcurrentHashMap<>();
+    private static final Map<BlockPos, CustomEntity> hiredBuilders = new ConcurrentHashMap<>();
+    private static final Set<BlockPos> unknownHiredBuilders = ConcurrentHashMap.newKeySet();
+    private static final Map<UUID, String> npcNames = new ConcurrentHashMap<>(); // 存储UUID到NPC名称的映射
+    private static final Map<BlockPos, Integer> buildProgress = new ConcurrentHashMap<>();
 
     // 规划师雇佣数据
-    private static final Map<BlockPos, UUID> hiredPlannerUuids = new HashMap<>();
-    private static final Map<BlockPos, CustomEntity> hiredPlanners = new HashMap<>();
+    private static final Map<BlockPos, UUID> hiredPlannerUuids = new ConcurrentHashMap<>();
+    private static final Map<BlockPos, CustomEntity> hiredPlanners = new ConcurrentHashMap<>();
 
     // 建筑盒更新频率配置（单位：tick，默认20tick = 1秒）
-    private static final Map<BlockPos, Integer> updateFrequencies = new HashMap<>();
+    private static final Map<BlockPos, Integer> updateFrequencies = new ConcurrentHashMap<>();
     private static final int DEFAULT_UPDATE_FREQUENCY = 20; // 默认1秒更新一次
 
+    private static <K, V> void putOrRemove(Map<K, V> map, K key, V value) {
+        if (key == null) {
+            return;
+        }
+        if (value == null) {
+            map.remove(key);
+        } else {
+            map.put(key, value);
+        }
+    }
+
     public static void setHiredBuilder(BlockPos buildBoxPos, CustomEntity npc) {
+        if (buildBoxPos == null) {
+            return;
+        }
         System.out.println("[BuildBoxData] 设置雇佣建筑师 - buildBoxPos: " + buildBoxPos + ", NPC: " + (npc != null ? npc.getFullName() + " (UUID: " + npc.getUUID() + ")" : "null"));
-        hiredBuilders.put(buildBoxPos, npc);
+        putOrRemove(hiredBuilders, buildBoxPos, npc);
+        unknownHiredBuilders.remove(buildBoxPos);
         if (npc != null) {
             UUID npcUuid = npc.getUUID();
-            hiredBuilderUuids.put(buildBoxPos, npcUuid);
+            putOrRemove(hiredBuilderUuids, buildBoxPos, npcUuid);
             // 存储NPC名称到映射中，即使NPC不在渲染距离内，也能获取到名称
-            npcNames.put(npcUuid, npc.getFullName());
+            putOrRemove(npcNames, npcUuid, npc.getFullName());
             buildProgress.put(buildBoxPos, 0);
             saveHiredBuilders();
         }
@@ -41,6 +58,9 @@ public class BuildBoxData {
      * 在专用服务器环境下使用，此时客户端没有直接的NPC实体引用
      */
     public static void setHiredBuilder(BlockPos buildBoxPos, int entityId) {
+        if (buildBoxPos == null) {
+            return;
+        }
         // 在客户端，我们通过实体ID查找NPC实体
         var minecraft = Minecraft.getInstance();
         CustomEntity npc = null;
@@ -56,10 +76,12 @@ public class BuildBoxData {
         if (npc != null) {
             hiredBuilders.put(buildBoxPos, npc);
             hiredBuilderUuids.put(buildBoxPos, npc.getUUID());
+            unknownHiredBuilders.remove(buildBoxPos);
         } else {
             // 如果找不到实体（可能是在专用服务器环境下），只标记为已雇佣
-            hiredBuilders.put(buildBoxPos, null);
-            hiredBuilderUuids.put(buildBoxPos, null);
+            hiredBuilders.remove(buildBoxPos);
+            hiredBuilderUuids.remove(buildBoxPos);
+            unknownHiredBuilders.add(buildBoxPos);
         }
         
         buildProgress.put(buildBoxPos, 0);
@@ -73,27 +95,31 @@ public class BuildBoxData {
      * 直接保存UUID，不依赖实体引用
      */
     public static void setHiredBuilder(BlockPos buildBoxPos, UUID npcUuid) {
+        if (buildBoxPos == null) {
+            return;
+        }
         // 直接保存UUID，不依赖实体引用
-        hiredBuilderUuids.put(buildBoxPos, npcUuid);
+        putOrRemove(hiredBuilderUuids, buildBoxPos, npcUuid);
+        unknownHiredBuilders.remove(buildBoxPos);
         buildProgress.put(buildBoxPos, 0);
         
         // 尝试找到对应的NPC实体
         var minecraft = Minecraft.getInstance();
         CustomEntity npc = null;
         
-        if (minecraft.level != null) {
+        if (npcUuid != null && minecraft.level != null) {
             for (var entity : minecraft.level.entitiesForRendering()) {
                 if (entity instanceof CustomEntity && entity.getUUID().equals(npcUuid)) {
                     npc = (CustomEntity) entity;
                     // 存储NPC名称到映射中
-                    npcNames.put(npcUuid, npc.getFullName());
+                    putOrRemove(npcNames, npcUuid, npc.getFullName());
                     System.out.println("[BuildBoxData] 通过UUID设置雇佣建筑师，找到NPC实体，名称: " + npc.getFullName());
                     break;
                 }
             }
         }
         
-        hiredBuilders.put(buildBoxPos, npc);
+        putOrRemove(hiredBuilders, buildBoxPos, npc);
         
         // 保存数据到文件
         saveHiredBuilders();
@@ -102,6 +128,9 @@ public class BuildBoxData {
     }
 
     public static void clearHiredBuilder(BlockPos buildBoxPos) {
+        if (buildBoxPos == null) {
+            return;
+        }
         System.out.println("[BuildBoxData] 清除雇佣建筑师 - buildBoxPos: " + buildBoxPos);
         System.out.println("[BuildBoxData] 清除前 - hiredBuilders: " + hiredBuilders + ", hiredBuilderUuids: " + hiredBuilderUuids + ", npcNames: " + npcNames);
         
@@ -110,6 +139,7 @@ public class BuildBoxData {
         
         hiredBuilders.remove(buildBoxPos);
         hiredBuilderUuids.remove(buildBoxPos);
+        unknownHiredBuilders.remove(buildBoxPos);
         buildProgress.remove(buildBoxPos);
         
         // 从npcNames映射中移除对应的NPC名称
@@ -123,28 +153,36 @@ public class BuildBoxData {
     }
 
     public static boolean hasHiredBuilder(BlockPos buildBoxPos) {
+        if (buildBoxPos == null) {
+            return false;
+        }
         // 检查hiredBuilders和hiredBuilderUuids两个映射，确保雇佣状态正确
         // 如果hiredBuilderUuids中有记录，说明该建筑盒确实雇佣了NPC
-        return hiredBuilders.containsKey(buildBoxPos) || hiredBuilderUuids.containsKey(buildBoxPos);
+        return hiredBuilders.containsKey(buildBoxPos)
+                || hiredBuilderUuids.containsKey(buildBoxPos)
+                || unknownHiredBuilders.contains(buildBoxPos);
     }
 
     /**
      * 检查是否已雇佣规划师
      */
     public static boolean hasHiredPlanner(BlockPos buildBoxPos) {
-        return hiredPlanners.containsKey(buildBoxPos) || hiredPlannerUuids.containsKey(buildBoxPos);
+        return buildBoxPos != null && (hiredPlanners.containsKey(buildBoxPos) || hiredPlannerUuids.containsKey(buildBoxPos));
     }
 
     /**
      * 设置雇佣规划师
      */
     public static void setHiredPlanner(BlockPos buildBoxPos, CustomEntity npc) {
+        if (buildBoxPos == null) {
+            return;
+        }
         System.out.println("[BuildBoxData] 设置雇佣规划师 - buildBoxPos: " + buildBoxPos + ", NPC: " + (npc != null ? npc.getFullName() + " (UUID: " + npc.getUUID() + ")" : "null"));
-        hiredPlanners.put(buildBoxPos, npc);
+        putOrRemove(hiredPlanners, buildBoxPos, npc);
         if (npc != null) {
             UUID npcUuid = npc.getUUID();
-            hiredPlannerUuids.put(buildBoxPos, npcUuid);
-            npcNames.put(npcUuid, npc.getFullName());
+            putOrRemove(hiredPlannerUuids, buildBoxPos, npcUuid);
+            putOrRemove(npcNames, npcUuid, npc.getFullName());
             saveHiredPlanners();
         }
         System.out.println("[BuildBoxData] 设置规划师后 - hiredPlanners: " + hiredPlanners + ", hiredPlannerUuids: " + hiredPlannerUuids);
@@ -154,23 +192,26 @@ public class BuildBoxData {
      * 通过UUID设置雇佣规划师
      */
     public static void setHiredPlanner(BlockPos buildBoxPos, UUID npcUuid) {
-        hiredPlannerUuids.put(buildBoxPos, npcUuid);
+        if (buildBoxPos == null) {
+            return;
+        }
+        putOrRemove(hiredPlannerUuids, buildBoxPos, npcUuid);
 
         var minecraft = Minecraft.getInstance();
         CustomEntity npc = null;
 
-        if (minecraft.level != null) {
+        if (npcUuid != null && minecraft.level != null) {
             for (var entity : minecraft.level.entitiesForRendering()) {
                 if (entity instanceof CustomEntity && entity.getUUID().equals(npcUuid)) {
                     npc = (CustomEntity) entity;
-                    npcNames.put(npcUuid, npc.getFullName());
+                    putOrRemove(npcNames, npcUuid, npc.getFullName());
                     System.out.println("[BuildBoxData] 通过UUID设置雇佣规划师，找到NPC实体，名称: " + npc.getFullName());
                     break;
                 }
             }
         }
 
-        hiredPlanners.put(buildBoxPos, npc);
+        putOrRemove(hiredPlanners, buildBoxPos, npc);
         saveHiredPlanners();
     }
 
@@ -178,6 +219,9 @@ public class BuildBoxData {
      * 清除雇佣规划师
      */
     public static void clearHiredPlanner(BlockPos buildBoxPos) {
+        if (buildBoxPos == null) {
+            return;
+        }
         System.out.println("[BuildBoxData] 清除雇佣规划师 - buildBoxPos: " + buildBoxPos);
         UUID npcUuid = hiredPlannerUuids.get(buildBoxPos);
 
@@ -344,6 +388,9 @@ public class BuildBoxData {
     }
 
     public static void fireNPC(CustomEntity npc) {
+        if (npc == null) {
+            return;
+        }
         // 获取NPC的UUID
         UUID npcUuid = npc.getUUID();
         
@@ -352,14 +399,14 @@ public class BuildBoxData {
         
         // 找出所有关联的建筑盒位置
         for (var entry : getAllHiredBuilders().entrySet()) {
-            if (entry.getValue().equals(npc)) {
+            if (Objects.equals(entry.getValue(), npc)) {
                 buildBoxPositionsToClear.add(entry.getKey());
             }
         }
         
         // 同时检查hiredBuilderUuids映射
         for (var entry : new HashMap<>(hiredBuilderUuids).entrySet()) {
-            if (entry.getValue().equals(npcUuid)) {
+            if (Objects.equals(entry.getValue(), npcUuid)) {
                 buildBoxPositionsToClear.add(entry.getKey());
             }
         }
@@ -394,6 +441,9 @@ public class BuildBoxData {
     
     // 新增标记建筑盒被破坏的方法
     public static void markBuildBoxDestroyed(BlockPos buildBoxPos) {
+        if (buildBoxPos == null) {
+            return;
+        }
         CustomEntity npc = getHiredBuilder(buildBoxPos);
         if (npc != null) {
             fireNPC(npc);
@@ -419,13 +469,18 @@ public class BuildBoxData {
     
     // 新增移除建造进度的方法
     public static void removeBuildBoxProgress(BlockPos buildBoxPos) {
-        buildProgress.remove(buildBoxPos);
+        if (buildBoxPos != null) {
+            buildProgress.remove(buildBoxPos);
+        }
     }
     
     /**
      * 通过UUID清除所有关联的雇佣记录
      */
     public static void clearHiredBuilderByUuid(UUID npcUuid) {
+        if (npcUuid == null) {
+            return;
+        }
         System.out.println("[BuildBoxData] 通过UUID清除雇佣记录 - UUID: " + npcUuid);
         System.out.println("[BuildBoxData] 清除前 - hiredBuilders: " + hiredBuilders + ", hiredBuilderUuids: " + hiredBuilderUuids + ", npcNames: " + npcNames);
         
@@ -434,11 +489,12 @@ public class BuildBoxData {
         // 遍历hiredBuilderUuids映射，清除所有匹配的UUID记录
         for (Iterator<Map.Entry<BlockPos, UUID>> it = hiredBuilderUuids.entrySet().iterator(); it.hasNext();) {
             Map.Entry<BlockPos, UUID> entry = it.next();
-            if (entry.getValue().equals(npcUuid)) {
+            if (Objects.equals(entry.getValue(), npcUuid)) {
                 BlockPos buildBoxPos = entry.getKey();
                 System.out.println("[BuildBoxData] 找到匹配的雇佣记录 - buildBoxPos: " + buildBoxPos + ", UUID: " + entry.getValue());
                 it.remove();
                 hiredBuilders.remove(buildBoxPos);
+                unknownHiredBuilders.remove(buildBoxPos);
                 buildProgress.remove(buildBoxPos);
                 modified = true;
             }
@@ -467,7 +523,7 @@ public class BuildBoxData {
      * @return 更新频率，默认为20tick（1秒）
      */
     public static int getUpdateFrequency(BlockPos buildBoxPos) {
-        return updateFrequencies.getOrDefault(buildBoxPos, DEFAULT_UPDATE_FREQUENCY);
+        return buildBoxPos != null ? updateFrequencies.getOrDefault(buildBoxPos, DEFAULT_UPDATE_FREQUENCY) : DEFAULT_UPDATE_FREQUENCY;
     }
 
     /**
@@ -476,6 +532,9 @@ public class BuildBoxData {
      * @param frequency 更新频率（单位：tick），最小值为1
      */
     public static void setUpdateFrequency(BlockPos buildBoxPos, int frequency) {
+        if (buildBoxPos == null) {
+            return;
+        }
         if (frequency < 1) {
             frequency = 1; // 最小1tick
         }
@@ -488,7 +547,9 @@ public class BuildBoxData {
      * @param buildBoxPos 建筑盒位置
      */
     public static void resetUpdateFrequency(BlockPos buildBoxPos) {
-        updateFrequencies.remove(buildBoxPos);
+        if (buildBoxPos != null) {
+            updateFrequencies.remove(buildBoxPos);
+        }
         System.out.println("[BuildBoxData] 重置建筑盒更新频率为默认值 - Pos: " + buildBoxPos);
     }
 
@@ -505,10 +566,27 @@ public class BuildBoxData {
      * @param buildBoxPos 建筑盒位置
      */
     public static void clearAllBuildBoxData(BlockPos buildBoxPos) {
+        if (buildBoxPos == null) {
+            return;
+        }
         clearHiredBuilder(buildBoxPos);
         clearHiredPlanner(buildBoxPos);
         updateFrequencies.remove(buildBoxPos);
         buildProgress.remove(buildBoxPos);
         System.out.println("[BuildBoxData] 清除建筑盒所有数据 - Pos: " + buildBoxPos);
+    }
+
+    /**
+     * 清除所有缓存的建筑盒状态，防止切换世界或退出服务器时泄漏实体与旧存档数据。
+     */
+    public static void clearAll() {
+        hiredBuilderUuids.clear();
+        hiredBuilders.clear();
+        unknownHiredBuilders.clear();
+        npcNames.clear();
+        buildProgress.clear();
+        hiredPlannerUuids.clear();
+        hiredPlanners.clear();
+        updateFrequencies.clear();
     }
 }

@@ -10,17 +10,28 @@ import net.minecraft.server.MinecraftServer;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 public class FarmlandData {
-    private static final Map<BlockPos, CustomEntity> hiredFarmers = new HashMap<>();
-    private static final Map<BlockPos, String> selectedCrops = new HashMap<>();
-    private static final Map<BlockPos, Integer> selectedAreas = new HashMap<>();
-    private static final Map<BlockPos, FarmlandPlot> selectedPlots = new HashMap<>();
+    private static final Map<BlockPos, CustomEntity> hiredFarmers = new ConcurrentHashMap<>();
+    private static final Map<BlockPos, String> selectedCrops = new ConcurrentHashMap<>();
+    private static final Map<BlockPos, Integer> selectedAreas = new ConcurrentHashMap<>();
+    private static final Map<BlockPos, FarmlandPlot> selectedPlots = new ConcurrentHashMap<>();
     
     // 添加UUID相关的数据结构
-    private static final Map<BlockPos, UUID> hiredFarmerUuids = new HashMap<>();
-    private static final Map<UUID, String> npcNames = new HashMap<>();
-    private static boolean dataLoaded = false;
+    private static final Map<BlockPos, UUID> hiredFarmerUuids = new ConcurrentHashMap<>();
+    private static final Map<UUID, String> npcNames = new ConcurrentHashMap<>();
+    private static volatile boolean dataLoaded = false;
+
+    public static void clearAll() {
+        hiredFarmers.clear();
+        selectedCrops.clear();
+        selectedAreas.clear();
+        selectedPlots.clear();
+        hiredFarmerUuids.clear();
+        npcNames.clear();
+        dataLoaded = false;
+    }
 
     // 初始化方法，在服务器启动时调用（仅单人游戏使用）
     public static void init(MinecraftServer server) {

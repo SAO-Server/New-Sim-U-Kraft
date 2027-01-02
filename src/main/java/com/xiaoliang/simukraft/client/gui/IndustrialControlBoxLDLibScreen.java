@@ -719,15 +719,13 @@ public class IndustrialControlBoxLDLibScreen extends ModularUIGuiContainer {
         }
 
         private Item parseItemId(String itemId) {
-            try {
-                if (itemId.contains(":")) {
-                    return ForgeRegistries.ITEMS.getValue(new ResourceLocation(itemId));
-                } else {
-                    return ForgeRegistries.ITEMS.getValue(new ResourceLocation("minecraft", itemId));
-                }
-            } catch (Exception e) {
+            if (itemId == null || itemId.isBlank()) {
                 return null;
             }
+            ResourceLocation id = itemId.contains(":")
+                    ? ResourceLocation.tryParse(itemId)
+                    : ResourceLocation.tryBuild("minecraft", itemId);
+            return id != null ? ForgeRegistries.ITEMS.getValue(id) : null;
         }
 
         public String getRecipeId() {

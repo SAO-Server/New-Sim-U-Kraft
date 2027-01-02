@@ -255,8 +255,19 @@ public class SchematicNBTLoader {
     }
 
     private static BlockState parseBlockState(CompoundTag stateTag) {
+        if (stateTag == null) {
+            return null;
+        }
         String blockName = stateTag.getString("Name");
-        Block block = ForgeRegistries.BLOCKS.getValue(new ResourceLocation(blockName));
+        if (blockName.isBlank()) {
+            return null;
+        }
+        ResourceLocation blockId = ResourceLocation.tryParse(blockName);
+        if (blockId == null) {
+            com.mojang.logging.LogUtils.getLogger().warn("SchematicNBTLoader: invalid block id '{}'", blockName);
+            return null;
+        }
+        Block block = ForgeRegistries.BLOCKS.getValue(blockId);
 
         if (block == null) {
             Simukraft.LOGGER.warn(Component.translatable("message.preview.nbt_loader.block_not_found", blockName).getString());
@@ -280,14 +291,16 @@ public class SchematicNBTLoader {
     }
 
     private static BlockState parseBlockName(String blockName) {
-        try {
-            ResourceLocation blockId = new ResourceLocation(blockName);
-            Block block = ForgeRegistries.BLOCKS.getValue(blockId);
-            return block != null ? block.defaultBlockState() : null;
-        } catch (Exception e) {
-            Simukraft.LOGGER.error(Component.translatable("message.preview.nbt_loader.block_name_parse_error", blockName, e.getMessage()).getString());
+        if (blockName == null || blockName.isBlank()) {
             return null;
         }
+        ResourceLocation blockId = ResourceLocation.tryParse(blockName);
+        if (blockId == null) {
+            com.mojang.logging.LogUtils.getLogger().error("SchematicNBTLoader: invalid block name '{}'", blockName);
+            return null;
+        }
+        Block block = ForgeRegistries.BLOCKS.getValue(blockId);
+        return block != null ? block.defaultBlockState() : null;
     }
 
     private static <T extends Comparable<T>> BlockState setValue(BlockState blockState, Property<T> property, String value) {

@@ -16,17 +16,29 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
 
 @SuppressWarnings("null")
 public class IndustrialClientData {
     private static final Logger LOGGER = LogManager.getLogger();
     
-    private static final Map<BlockPos, UUID> hiredEmployeeUuids = new HashMap<>();
-    private static final Map<BlockPos, CustomEntity> hiredEmployees = new HashMap<>();
-    private static final Map<UUID, String> npcNames = new HashMap<>();
-    private static final Map<BlockPos, String> jobTypes = new HashMap<>();
-    private static final Map<BlockPos, String> buildingFileNames = new HashMap<>();
-    private static boolean dataLoaded = false;
+    private static final Map<BlockPos, UUID> hiredEmployeeUuids = new ConcurrentHashMap<>();
+    private static final Map<BlockPos, CustomEntity> hiredEmployees = new ConcurrentHashMap<>();
+    private static final Map<UUID, String> npcNames = new ConcurrentHashMap<>();
+    private static final Map<BlockPos, String> jobTypes = new ConcurrentHashMap<>();
+    private static final Map<BlockPos, String> buildingFileNames = new ConcurrentHashMap<>();
+    private static volatile boolean dataLoaded = false;
+
+    private static <K, V> void putOrRemove(Map<K, V> map, K key, V value) {
+        if (key == null) {
+            return;
+        }
+        if (value == null) {
+            map.remove(key);
+        } else {
+            map.put(key, value);
+        }
+    }
 
     public static class HireInfo {
         public final UUID npcUuid;
@@ -64,16 +76,19 @@ public class IndustrialClientData {
         for (Map.Entry<BlockPos, IndustrialHiredData.IndustrialHireInfo> entry : loadedData.entrySet()) {
             BlockPos industrialPos = entry.getKey();
             IndustrialHiredData.IndustrialHireInfo info = entry.getValue();
+            if (industrialPos == null || info == null) {
+                continue;
+            }
             UUID npcUuid = info.getNpcUuid();
             String jobType = info.getJobType();
 
-            CustomEntity npc = findNPCByUuid(npcUuid, server);
+            CustomEntity npc = npcUuid != null ? findNPCByUuid(npcUuid, server) : null;
             if (npc != null) {
-                hiredEmployeeUuids.put(industrialPos, npcUuid);
+                putOrRemove(hiredEmployeeUuids, industrialPos, npcUuid);
                 hiredEmployees.put(industrialPos, npc);
-                jobTypes.put(industrialPos, jobType);
+                putOrRemove(jobTypes, industrialPos, jobType);
 
-                npcNames.put(npcUuid, npc.getFullName());
+                putOrRemove(npcNames, npcUuid, npc.getFullName());
 
                 npc.setJob(jobType);
                 npc.setWorkStatus(WorkStatus.WORKING);
@@ -81,16 +96,16 @@ public class IndustrialClientData {
 
                 LOGGER.debug("IndustrialClientData: 加载工业建筑员工数据，位置={}, NPC UUID={}, 名称={}, 职位={}", industrialPos, npcUuid, npc.getFullName(), jobType);
             } else {
-                String npcName = com.xiaoliang.simukraft.utils.NPCDataManager.getNPCNameByUUID(server, npcUuid);
-                npcNames.put(npcUuid, npcName);
-                hiredEmployeeUuids.put(industrialPos, npcUuid);
-                hiredEmployees.put(industrialPos, null);
-                jobTypes.put(industrialPos, jobType);
+                String npcName = npcUuid != null ? com.xiaoliang.simukraft.utils.NPCDataManager.getNPCNameByUUID(server, npcUuid) : null;
+                putOrRemove(npcNames, npcUuid, npcName);
+                putOrRemove(hiredEmployeeUuids, industrialPos, npcUuid);
+                hiredEmployees.remove(industrialPos);
+                putOrRemove(jobTypes, industrialPos, jobType);
                 LOGGER.debug("IndustrialClientData: 加载工业建筑员工数据，位置={}, NPC UUID={}, 名称={}, 职位={} (实体不存在)", industrialPos, npcUuid, npcName, jobType);
             }
         }
 
-        LOGGER.info("IndustrialClientData: 共加载 {} 个工业建筑雇佣数据", hiredEmployees.size());
+        LOGGER.info("IndustrialClientData: 共加载 {} 个工业建筑雇佣数据", hiredEmployeeUuids.size());
     }
 
     private static CustomEntity findNPCByUuid(UUID uuid, MinecraftServer server) {
@@ -122,12 +137,15 @@ public class IndustrialClientData {
     }
 
     public static void setHiredEmployee(BlockPos industrialPos, CustomEntity npc, String jobType) {
-        hiredEmployees.put(industrialPos, npc);
-        jobTypes.put(industrialPos, jobType);
+        if (industrialPos == null) {
+            return;
+        }
+        putOrRemove(hiredEmployees, industrialPos, npc);
+        putOrRemove(jobTypes, industrialPos, jobType);
         if (npc != null) {
             UUID npcUuid = npc.getUUID();
-            hiredEmployeeUuids.put(industrialPos, npcUuid);
-            npcNames.put(npcUuid, npc.getFullName());
+            putOrRemove(hiredEmployeeUuids, industrialPos, npcUuid);
+            putOrRemove(npcNames, npcUuid, npc.getFullName());
             // 注意：不再自动保存到服务器，服务器端的保存由 NPCWorkStatusPacket 处理
             LOGGER.debug("IndustrialClientData: 设置雇佣员工（客户端），位置={}, NPC UUID={}, 名称={}, 职位={}", industrialPos, npcUuid, npc.getFullName(), jobType);
         }
@@ -138,32 +156,35 @@ public class IndustrialClientData {
     }
 
     public static void setHiredEmployee(BlockPos industrialPos, UUID npcUuid, String jobType, String buildingFileName) {
+        if (industrialPos == null) {
+            return;
+        }
         var minecraft = Minecraft.getInstance();
         CustomEntity npc = null;
 
-        if (minecraft.level != null) {
+        if (npcUuid != null && minecraft.level != null) {
             for (var entity : minecraft.level.entitiesForRendering()) {
                 if (entity instanceof CustomEntity && entity.getUUID().equals(npcUuid)) {
                     npc = (CustomEntity) entity;
-                    npcNames.put(npcUuid, npc.getFullName());
+                    putOrRemove(npcNames, npcUuid, npc.getFullName());
                     LOGGER.debug("IndustrialClientData: 通过UUID设置雇佣员工，找到NPC实体，名称: {}", npc.getFullName());
                     break;
                 }
             }
         }
 
-        hiredEmployeeUuids.put(industrialPos, npcUuid);
-        hiredEmployees.put(industrialPos, npc);
-        jobTypes.put(industrialPos, jobType);
+        putOrRemove(hiredEmployeeUuids, industrialPos, npcUuid);
+        putOrRemove(hiredEmployees, industrialPos, npc);
+        putOrRemove(jobTypes, industrialPos, jobType);
         if (buildingFileName != null && !buildingFileName.isEmpty()) {
             buildingFileNames.put(industrialPos, buildingFileName);
         }
 
-        if (npc == null) {
+        if (npc == null && npcUuid != null) {
             var server = minecraft.getSingleplayerServer();
             if (server != null) {
                 String npcName = com.xiaoliang.simukraft.utils.NPCDataManager.getNPCNameByUUID(server, npcUuid);
-                npcNames.put(npcUuid, npcName);
+                putOrRemove(npcNames, npcUuid, npcName);
                 LOGGER.debug("IndustrialClientData: 通过UUID设置雇佣员工，未找到NPC实体，从npcdata获取名称: {}", npcName);
             }
         }
@@ -173,17 +194,20 @@ public class IndustrialClientData {
     }
 
     public static void setBuildingFileName(BlockPos industrialPos, String buildingFileName) {
-        if (buildingFileName != null && !buildingFileName.isEmpty()) {
+        if (industrialPos != null && buildingFileName != null && !buildingFileName.isEmpty()) {
             buildingFileNames.put(industrialPos, buildingFileName);
             LOGGER.debug("IndustrialClientData: 设置建筑文件名，位置={}, 文件名={}", industrialPos, buildingFileName);
         }
     }
 
     public static String getBuildingFileName(BlockPos industrialPos) {
-        return buildingFileNames.get(industrialPos);
+        return industrialPos != null ? buildingFileNames.get(industrialPos) : null;
     }
 
     public static void clearHiredEmployee(BlockPos industrialPos) {
+        if (industrialPos == null) {
+            return;
+        }
         UUID npcUuid = hiredEmployeeUuids.remove(industrialPos);
         if (npcUuid != null) {
             npcNames.remove(npcUuid);
@@ -196,21 +220,33 @@ public class IndustrialClientData {
     }
 
     public static boolean hasHiredEmployee(BlockPos industrialPos) {
+        if (industrialPos == null) {
+            return false;
+        }
         syncLoadedData();
-        return hiredEmployees.containsKey(industrialPos);
+        return hiredEmployees.containsKey(industrialPos) || hiredEmployeeUuids.containsKey(industrialPos);
     }
 
     public static CustomEntity getHiredEmployee(BlockPos industrialPos) {
+        if (industrialPos == null) {
+            return null;
+        }
         syncLoadedData();
         return hiredEmployees.get(industrialPos);
     }
 
     public static UUID getHiredEmployeeUUID(BlockPos industrialPos) {
+        if (industrialPos == null) {
+            return null;
+        }
         syncLoadedData();
         return hiredEmployeeUuids.get(industrialPos);
     }
 
     public static String getJobType(BlockPos industrialPos) {
+        if (industrialPos == null) {
+            return null;
+        }
         syncLoadedData();
         return jobTypes.get(industrialPos);
     }
@@ -244,22 +280,25 @@ public class IndustrialClientData {
             for (Map.Entry<BlockPos, IndustrialHiredData.IndustrialHireInfo> entry : loadedData.entrySet()) {
                 BlockPos industrialPos = entry.getKey();
                 IndustrialHiredData.IndustrialHireInfo info = entry.getValue();
+                if (industrialPos == null || info == null) {
+                    continue;
+                }
                 UUID npcUuid = info.getNpcUuid();
                 String jobType = info.getJobType();
 
                 if (!hiredEmployeeUuids.containsKey(industrialPos)) {
-                    hiredEmployeeUuids.put(industrialPos, npcUuid);
-                    jobTypes.put(industrialPos, jobType);
+                    putOrRemove(hiredEmployeeUuids, industrialPos, npcUuid);
+                    putOrRemove(jobTypes, industrialPos, jobType);
 
                     if (npcUuid != null) {
                         CustomEntity npc = findNPCByUuid(npcUuid, server);
                         if (npc != null) {
                             hiredEmployees.put(industrialPos, npc);
-                            npcNames.put(npcUuid, npc.getFullName());
+                            putOrRemove(npcNames, npcUuid, npc.getFullName());
                         } else {
                             String npcName = com.xiaoliang.simukraft.utils.NPCDataManager.getNPCNameByUUID(server, npcUuid);
-                            npcNames.put(npcUuid, npcName);
-                            hiredEmployees.put(industrialPos, null);
+                            putOrRemove(npcNames, npcUuid, npcName);
+                            hiredEmployees.remove(industrialPos);
                         }
                     }
                 }
@@ -276,7 +315,7 @@ public class IndustrialClientData {
                     CustomEntity npc = findNPCByUuid(npcUuid, server);
                     if (npc != null) {
                         hiredEmployees.put(pos, npc);
-                        npcNames.put(npcUuid, npc.getFullName());
+                        putOrRemove(npcNames, npcUuid, npc.getFullName());
                         String jobType = jobTypes.get(pos);
                         if (jobType != null && jobType.equals(npc.getJob())) {
                             npc.setWorkStatus(WorkStatus.WORKING);
@@ -284,8 +323,8 @@ public class IndustrialClientData {
                         }
                     } else {
                         String npcName = com.xiaoliang.simukraft.utils.NPCDataManager.getNPCNameByUUID(server, npcUuid);
-                        npcNames.put(npcUuid, npcName);
-                        hiredEmployees.put(pos, null);
+                        putOrRemove(npcNames, npcUuid, npcName);
+                        hiredEmployees.remove(pos);
                         LOGGER.debug("IndustrialClientData: 重新同步员工数据，位置={}, 名称={} (实体不存在)", pos, npcName);
                     }
                 }
@@ -293,16 +332,35 @@ public class IndustrialClientData {
         }
     }
 
+    /**
+     * 重置数据加载状态与缓存（在客户端断开连接或关服时调用）
+     */
+    public static void resetDataLoaded() {
+        dataLoaded = false;
+        hiredEmployeeUuids.clear();
+        hiredEmployees.clear();
+        jobTypes.clear();
+        buildingFileNames.clear();
+        npcNames.clear();
+        LOGGER.debug("IndustrialClientData: 数据已重置");
+    }
+
     public static void fireEmployee(CustomEntity npc) {
+        if (npc == null) {
+            return;
+        }
         UUID npcUuid = npc.getUUID();
         fireEmployeeByUUID(npcUuid);
     }
 
     public static void fireEmployeeByUUID(UUID npcUuid) {
+        if (npcUuid == null) {
+            return;
+        }
         Set<BlockPos> positionsToClear = new HashSet<>();
 
         for (var entry : hiredEmployeeUuids.entrySet()) {
-            if (entry.getValue().equals(npcUuid)) {
+            if (Objects.equals(entry.getValue(), npcUuid)) {
                 positionsToClear.add(entry.getKey());
             }
         }

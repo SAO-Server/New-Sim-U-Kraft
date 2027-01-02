@@ -238,6 +238,17 @@ public class Simukraft {
             }
             com.xiaoliang.simukraft.client.CityNameCache.clear();
             com.xiaoliang.simukraft.client.NPCResidenceCache.clearCache();
+            com.xiaoliang.simukraft.client.NPCFamilyInfoCache.clear();
+            com.xiaoliang.simukraft.client.ClientCityChunkData.getInstance().clear();
+            com.xiaoliang.simukraft.client.gui.BuildBoxData.clearAll();
+            com.xiaoliang.simukraft.client.gui.CommercialClientData.resetDataLoaded();
+            com.xiaoliang.simukraft.client.gui.IndustrialClientData.resetDataLoaded();
+            com.xiaoliang.simukraft.client.gui.FarmlandData.clearAll();
+            com.xiaoliang.simukraft.client.gui.LogisticsBoxData.clearClientAll();
+            com.xiaoliang.simukraft.client.gui.LogisticsClientData.clear();
+            com.xiaoliang.simukraft.client.gui.OtherControlBoxClientData.clearAll();
+            com.xiaoliang.simukraft.client.gui.ClientConnectionData.clear();
+            com.xiaoliang.simukraft.employment.client.WorkBlockHireClientCache.clearAll();
             if (Minecraft.getInstance().getSingleplayerServer() == null) {
                 com.xiaoliang.simukraft.building.BuildingDataPack.clear();
             }
