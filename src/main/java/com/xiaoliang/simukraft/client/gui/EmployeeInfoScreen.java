@@ -134,6 +134,7 @@ public class EmployeeInfoScreen extends AbstractTransitionScreen {
                 case "builder" -> nn(Component.translatable("gui.employee_info.job.builder")).getString();
                 case "planner" -> nn(Component.translatable("gui.employee_info.job.planner")).getString();
                 case "farmer" -> nn(Component.translatable("gui.employee_info.job.farmer")).getString();
+                case "doctor" -> nn(Component.translatable("gui.employee_info.job.doctor")).getString();
                 case "warehouse_manager" -> nn(Component.translatable("gui.employee_info.job.warehouse_manager")).getString();
                 default -> {
                     // 尝试从工业配置查找
@@ -185,6 +186,16 @@ public class EmployeeInfoScreen extends AbstractTransitionScreen {
                 }
             }
             
+            if ("other_control_box".equals(workplaceType) || "other".equals(workplaceType)) {
+                if (buildingFileName != null && !buildingFileName.isBlank()) {
+                    String medicalName = com.xiaoliang.simukraft.building.MedicalBuildingManager.getBuildingName(buildingFileName);
+                    if (medicalName != null && !medicalName.isBlank()) {
+                        return medicalName;
+                    }
+                }
+                return nn(Component.translatable("gui.other_control_box.type.medical")).getString();
+            }
+
             return switch (workplaceType) {
                 case "build_box" -> nn(Component.translatable("gui.employee_info.workplace.build_box")).getString();
                 case "wool_farm" -> nn(Component.translatable("gui.employee_info.workplace.wool_farm")).getString();
@@ -398,13 +409,16 @@ public class EmployeeInfoScreen extends AbstractTransitionScreen {
             Simukraft.LOGGER.info("[EmployeeInfoScreen] 解雇雇员: " + nn(selectedEmployee).name());
             NetworkManager.INSTANCE.sendToServer(EmploymentCommandPacket.fireByNpc(nn(selectedEmployee).uuid()));
 
-            // 同步清除本地BuildBoxData中的雇佣记录
+            // 同步清除本地雇佣缓存记录
             if ("build_box".equals(nn(selectedEmployee).workplaceType())) {
                 if ("builder".equals(nn(selectedEmployee).job())) {
                     BuildBoxData.clearHiredBuilder(nn(selectedEmployee).workplacePos());
                 } else if ("planner".equals(nn(selectedEmployee).job())) {
                     BuildBoxData.clearHiredPlanner(nn(selectedEmployee).workplacePos());
                 }
+            } else if ("other_control_box".equals(nn(selectedEmployee).workplaceType())
+                    || "other".equals(nn(selectedEmployee).workplaceType())) {
+                OtherControlBoxClientData.clearHiredDoctor(nn(selectedEmployee).workplacePos());
             }
 
             // 本地移除

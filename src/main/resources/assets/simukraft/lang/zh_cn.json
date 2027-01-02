@@ -1557,6 +1557,8 @@
   "gui.other_control_box.parturition_desc_disabled": "仅接诊普通病患，不接收临产 NPC",
   "gui.hire_doctor.title": "雇佣医生",
   "gui.employee_info.job.doctor": "医生",
+  "job.doctor": "医生",
+  "job.simukraft.doctor": "医生",
   "gui.hire_industrial.title": "雇佣工业工人",
   "gui.industrial.recipe": "配方：",
   "gui.employee_info.job.warehouse_manager": "仓库管理员",

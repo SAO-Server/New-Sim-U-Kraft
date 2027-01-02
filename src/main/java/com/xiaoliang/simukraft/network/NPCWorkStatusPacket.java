@@ -311,7 +311,7 @@ public class NPCWorkStatusPacket {
             if (status == WorkStatus.IDLE) {
                 var releaseResult = service.fireByNpc(new EmploymentCommands.FireByNpcCommand(npcUuid));
                 if (releaseResult.success() && releaseResult.assignment() != null) {
-                    EmploymentCommandPacket.applyFireSideEffectsAndBroadcast(server, releaseResult.assignment(), false);
+                    com.xiaoliang.simukraft.employment.service.EmploymentActionHandler.applyFireSideEffectsAndBroadcast(server, releaseResult.assignment(), false);
                 } else {
                     // v2中未找到记录，也需要尝试清理可能存在的legacy数据
                     cleanupAllLegacyDataByNpc(server, npcUuid);
@@ -333,7 +333,7 @@ public class NPCWorkStatusPacket {
             // Reassignment is handled as release-then-hire in Phase 2.
             var existingResult = service.fireByNpc(new EmploymentCommands.FireByNpcCommand(npcUuid));
             if (existingResult.success() && existingResult.assignment() != null) {
-                EmploymentCommandPacket.applyFireSideEffectsAndBroadcast(server, existingResult.assignment(), false);
+                com.xiaoliang.simukraft.employment.service.EmploymentActionHandler.applyFireSideEffectsAndBroadcast(server, existingResult.assignment(), false);
             }
 
             var hireResult = service.hire(new EmploymentCommands.HireCommand(

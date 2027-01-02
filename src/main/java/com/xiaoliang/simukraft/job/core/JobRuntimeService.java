@@ -12,6 +12,7 @@ import com.xiaoliang.simukraft.job.api.JobDefinition;
 import com.xiaoliang.simukraft.job.api.JobResult;
 import com.xiaoliang.simukraft.job.api.JobResultType;
 import com.xiaoliang.simukraft.job.api.JobRuntimeState;
+import com.xiaoliang.simukraft.job.jobs.doctor.DoctorWorkService;
 import com.xiaoliang.simukraft.job.jobs.industrialgeneric.IndustrialWorkHandler;
 import com.xiaoliang.simukraft.job.jobs.industrialgeneric.CheeseFactoryWorkController;
 import com.xiaoliang.simukraft.utils.NPCDataManager;
@@ -294,6 +295,10 @@ public final class JobRuntimeService {
         lastWorkplaceCorrectionTicks.put(assignment.npcUuid(), gameTime);
 
         ServerLevel serverLevel = context.level();
+        if (assignment.jobType() == JobType.DOCTOR
+                && DoctorWorkService.INSTANCE.shouldSuppressWorkplacePull(serverLevel, assignment.workplacePos(), npc)) {
+            return;
+        }
         String buildingFileName = IndustrialWorkHandler.getBuildingFileName(serverLevel, assignment.workplacePos());
         if (CheeseFactoryWorkController.shouldSuppressWorkplacePull(
                 serverLevel, assignment.workplacePos(), npc, buildingFileName)) {

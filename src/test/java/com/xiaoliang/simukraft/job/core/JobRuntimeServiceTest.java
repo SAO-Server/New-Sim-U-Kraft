@@ -6,6 +6,7 @@ import com.xiaoliang.simukraft.employment.domain.EmploymentAssignment;
 import com.xiaoliang.simukraft.employment.domain.EmploymentStatus;
 import com.xiaoliang.simukraft.employment.domain.JobType;
 import com.xiaoliang.simukraft.employment.domain.WorkBlockType;
+import com.xiaoliang.simukraft.job.ModJobs;
 import com.xiaoliang.simukraft.job.api.JobContext;
 import com.xiaoliang.simukraft.job.api.JobDefinition;
 import com.xiaoliang.simukraft.job.api.JobResult;
@@ -154,6 +155,35 @@ class JobRuntimeServiceTest {
         assertNull(BuildBoxHiredData.findNPCByUuid(null, SHIMINGREN_UUID));
         assertNull(CommercialHiredData.findNPCByUuid(null, SHIMINGREN_UUID));
         assertNull(IndustrialHiredData.findNPCByUuid(null, SHIMINGREN_UUID));
+    }
+
+    @Test
+    void registeredDoctorAssignmentDoesNotBecomeInvalidWhenNpcIsUnloaded() {
+        ModJobs.register();
+        UUID doctorUuid = UUID.randomUUID();
+        EmploymentAssignment doctorAssignment = new EmploymentAssignment(
+                doctorUuid,
+                "minecraft:overworld",
+                WORKPLACE_POS,
+                WorkBlockType.OTHER_CONTROL_BOX,
+                JobType.DOCTOR,
+                EmploymentStatus.ASSIGNED,
+                1L,
+                1000L
+        );
+
+        JobRuntimeService service = new JobRuntimeService(
+                server -> List.of(doctorAssignment),
+                (server, uuid) -> null,
+                (server, uuid) -> true,
+                JobRegistry::get
+        );
+
+        service.tickForRuntime(null, null, 1L, 6000L);
+        assertEquals(JobRuntimeState.PAUSED, service.getState(doctorUuid));
+
+        service.tickForRuntime(null, null, 2L, 18000L);
+        assertEquals(JobRuntimeState.PAUSED, service.getState(doctorUuid));
     }
 
     private static EmploymentAssignment assigned(UUID npcUuid, JobType jobType) {

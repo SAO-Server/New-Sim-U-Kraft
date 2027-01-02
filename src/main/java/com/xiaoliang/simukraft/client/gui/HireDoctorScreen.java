@@ -42,12 +42,13 @@ public class HireDoctorScreen extends AbstractHireScreen {
     @Override
     protected void init() {
         super.init();
+        Component doctorLabel = Component.translatable("gui.employee_info.job.doctor");
         if (confirmButton != null) {
-            confirmButton.setMessage(nn(Component.translatable("gui.button.hire_employee_with_job", "医生")));
+            confirmButton.setMessage(nn(Component.translatable("gui.button.hire_employee_with_job", doctorLabel)));
             confirmButton.active = !OtherControlBoxClientData.hasHiredDoctor(controlBoxPos);
         }
         if (OtherControlBoxClientData.hasHiredDoctor(controlBoxPos)) {
-            this.statusText = nn(Component.translatable("message.simukraft.already_hired_employee_with_job", "医生")
+            this.statusText = nn(Component.translatable("message.simukraft.already_hired_employee_with_job", doctorLabel)
                     .withStyle(style -> style.withColor(0xFF5555)));
         }
     }
@@ -59,7 +60,8 @@ public class HireDoctorScreen extends AbstractHireScreen {
         }
         if (OtherControlBoxClientData.hasHiredDoctor(controlBoxPos)) {
             player().displayClientMessage(
-                    nn(Component.translatable("message.simukraft.commercial_already_has_employee_with_job", "医生")
+                    nn(Component.translatable("message.simukraft.commercial_already_has_employee_with_job",
+                                    Component.translatable("gui.employee_info.job.doctor"))
                             .withStyle(ChatFormatting.RED)),
                     true
             );

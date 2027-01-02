@@ -945,7 +945,7 @@ public final class NPCFamilyManager {
             if (!result.success() || assignment == null) {
                 return;
             }
-            com.xiaoliang.simukraft.network.EmploymentCommandPacket.applyFireSideEffectsAndBroadcast(server, assignment, false);
+            com.xiaoliang.simukraft.employment.service.EmploymentActionHandler.applyFireSideEffectsAndBroadcast(server, assignment, false);
         } catch (Exception e) {
             LOGGER.warn("[NPCFamilyManager] 同步清理雇佣状态失败 npcUuid={}", npcUuid, e);
         }

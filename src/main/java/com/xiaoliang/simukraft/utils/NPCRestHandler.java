@@ -760,6 +760,11 @@ public class NPCRestHandler {
 
         if ("warehouse_manager".equals(previousJob)) {
             com.xiaoliang.simukraft.job.jobs.warehousemanager.WarehouseManagerWorkService.INSTANCE.restoreWorkState(npc, npc.getUUID(), level);
+            return;
+        }
+
+        if ("doctor".equals(previousJob)) {
+            com.xiaoliang.simukraft.job.jobs.doctor.DoctorWorkService.INSTANCE.restoreWorkState(npc, npc.getUUID(), level);
         }
     }
 
@@ -791,6 +796,7 @@ public class NPCRestHandler {
             case "builder" -> getBuilderWorkplace(server, npcUuid);
             case "planner" -> getPlannerWorkplace(server, npcUuid);
             case "farmer" -> getFarmerWorkplace(server, npcUuid);
+            case "doctor" -> getDoctorWorkplace(server, npcUuid);
             case "warehouse_manager" -> getWarehouseManagerWorkplace(server, npcUuid);
             default -> null;
         };
@@ -890,6 +896,17 @@ public class NPCRestHandler {
     }
 
     /**
+     * 获取医生的工作位置（其他建筑控制箱/医疗机构位置）
+     */
+    private static BlockPos getDoctorWorkplace(MinecraftServer server, UUID npcUuid) {
+        return com.xiaoliang.simukraft.employment.service.EmploymentServices.get(server)
+                .findByNpc(npcUuid)
+                .filter(assignment -> assignment.jobType() == com.xiaoliang.simukraft.employment.domain.JobType.DOCTOR)
+                .map(com.xiaoliang.simukraft.employment.domain.EmploymentAssignment::workplacePos)
+                .orElse(null);
+    }
+
+    /**
      * 从JSON恢复建筑师的建造任务
      * 修复：建筑师在天亮后才结束休息时，需要立即恢复任务
      */
@@ -974,7 +991,7 @@ public class NPCRestHandler {
             var result = com.xiaoliang.simukraft.employment.service.EmploymentServices.get(server)
                     .fireByNpc(new com.xiaoliang.simukraft.employment.service.EmploymentCommands.FireByNpcCommand(npc.getUUID()));
             if (result.success() && result.assignment() != null) {
-                com.xiaoliang.simukraft.network.EmploymentCommandPacket.applyFireSideEffectsAndBroadcast(
+                com.xiaoliang.simukraft.employment.service.EmploymentActionHandler.applyFireSideEffectsAndBroadcast(
                         server, result.assignment(), false
                 );
             }

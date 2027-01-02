@@ -245,7 +245,7 @@ public final class FarmlandManager {
                 : employmentService.fireByWorkplace(new com.xiaoliang.simukraft.employment.service.EmploymentCommands.FireByWorkplaceCommand(level.dimension().location().toString(), boxPos));
         
         if (releaseResult.success() && releaseResult.assignment() != null) {
-            com.xiaoliang.simukraft.network.EmploymentCommandPacket.applyFireSideEffectsAndBroadcast(
+            com.xiaoliang.simukraft.employment.service.EmploymentActionHandler.applyFireSideEffectsAndBroadcast(
                     server, releaseResult.assignment(), false
             );
         }

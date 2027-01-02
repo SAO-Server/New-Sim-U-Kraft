@@ -95,7 +95,7 @@ public class BuildBoxBlock extends Block {
                         // 执行解雇逻辑
                         var releaseResult = employmentService.fireByNpc(new EmploymentCommands.FireByNpcCommand(npcUuid));
                         if (releaseResult.success() && releaseResult.assignment() != null) {
-                            com.xiaoliang.simukraft.network.EmploymentCommandPacket.applyFireSideEffectsAndBroadcast(
+                            com.xiaoliang.simukraft.employment.service.EmploymentActionHandler.applyFireSideEffectsAndBroadcast(
                                     server, releaseResult.assignment(), false
                             );
                             firedNpcUuids.add(npcUuid);
@@ -131,7 +131,7 @@ public class BuildBoxBlock extends Block {
                         System.currentTimeMillis(),
                         System.currentTimeMillis()
                 );
-                com.xiaoliang.simukraft.network.EmploymentCommandPacket.applyFireSideEffectsAndBroadcast(
+                com.xiaoliang.simukraft.employment.service.EmploymentActionHandler.applyFireSideEffectsAndBroadcast(
                         server, legacyAssignment, false
                 );
             }
@@ -149,7 +149,7 @@ public class BuildBoxBlock extends Block {
                         System.currentTimeMillis(),
                         System.currentTimeMillis()
                 );
-                com.xiaoliang.simukraft.network.EmploymentCommandPacket.applyFireSideEffectsAndBroadcast(
+                com.xiaoliang.simukraft.employment.service.EmploymentActionHandler.applyFireSideEffectsAndBroadcast(
                         server, legacyAssignment, false
                 );
             }

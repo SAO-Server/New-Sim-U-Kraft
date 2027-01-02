@@ -193,7 +193,7 @@ public class IndustrialControlBoxBlock extends Block {
             );
             boolean firedByService = releaseResult.success() && releaseResult.assignment() != null;
             if (releaseResult.success() && releaseResult.assignment() != null) {
-                com.xiaoliang.simukraft.network.EmploymentCommandPacket.applyFireSideEffectsAndBroadcast(
+                com.xiaoliang.simukraft.employment.service.EmploymentActionHandler.applyFireSideEffectsAndBroadcast(
                         server, releaseResult.assignment(), false
                 );
             }
@@ -216,7 +216,7 @@ public class IndustrialControlBoxBlock extends Block {
                             System.currentTimeMillis(),
                             System.currentTimeMillis()
                     );
-                    com.xiaoliang.simukraft.network.EmploymentCommandPacket.applyFireSideEffectsAndBroadcast(
+                    com.xiaoliang.simukraft.employment.service.EmploymentActionHandler.applyFireSideEffectsAndBroadcast(
                             server, legacyAssignment, false
                     );
                     firedByService = true;

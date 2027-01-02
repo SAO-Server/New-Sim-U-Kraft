@@ -206,7 +206,7 @@ public class BuilderWorkService extends AbstractWorkService {
         if (releaseResult.success() && releaseResult.assignment() != null) {
             syncPos = releaseResult.assignment().workplacePos();
             cleanupBuilderLegacyHireData(server, npc.getUUID(), syncPos);
-            com.xiaoliang.simukraft.network.EmploymentCommandPacket.applyFireSideEffectsAndBroadcast(
+            com.xiaoliang.simukraft.employment.service.EmploymentActionHandler.applyFireSideEffectsAndBroadcast(
                     server, releaseResult.assignment(), false
             );
         } else {

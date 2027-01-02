@@ -1595,6 +1595,8 @@
   "gui.other_control_box.parturition_desc_disabled": "Only treats common illnesses and will not accept labor cases.",
   "gui.hire_doctor.title": "Hire Doctor",
   "gui.employee_info.job.doctor": "Doctor",
+  "job.doctor": "Doctor",
+  "job.simukraft.doctor": "Doctor",
   "advancement.simukraft.first_dream.title": "A Grand Dream",
   "advancement.simukraft.first_dream.description": "Is this all... just a dream?",
   "advancement.simukraft.guide_book.title": "Huh!? I Have an Idea",
