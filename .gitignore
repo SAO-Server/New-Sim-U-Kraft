@@ -20,6 +20,8 @@ build
 # other
 eclipse
 run
+/run-data/
+*.class
 
 # Files from Forge MDK
 forge*changelog.txt
@@ -27,6 +29,4 @@ forge*changelog.txt
 /.claude/settings.local.json
 /logs/
 /build.log
-/run-data/logs/
-/run-data/local/
 /mise.local.toml

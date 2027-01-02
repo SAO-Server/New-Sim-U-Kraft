@@ -15,10 +15,10 @@
   "buyTrades": [],
   "hasLunchBreak": true,
   "messages": {
-    "welcome": "欢迎光临！",
-    "noStock": "库存不足！",
-    "restocked": "补货完成！",
-    "workStart": "开始工作！",
-    "workEnd": "工作结束！"
+    "welcome": "酒馆（开发中）暂未开放交易，敬请期待！",
+    "noStock": "酒馆暂无可售商品，敬请期待！",
+    "restocked": "酒馆功能开发中，暂无补货。",
+    "workStart": "酒馆（开发中）已开门，暂未提供交易功能。",
+    "workEnd": "酒馆已打烊！"
   }
 }
