@@ -13,6 +13,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.server.ServerStoppingEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import org.apache.logging.log4j.LogManager;
@@ -28,7 +29,6 @@ import java.util.concurrent.ConcurrentHashMap;
 @Mod.EventBusSubscriber(modid = "simukraft", bus = Mod.EventBusSubscriber.Bus.FORGE)
 @SuppressWarnings("null")
 public class ServerTickHandler {
-    private static final ResourceKey<Level> OVERWORLD_KEY = Level.OVERWORLD;
     private static int delayTicks = 0;
     private static ServerPlayer delayedPlayer;
     
@@ -62,7 +62,7 @@ public class ServerTickHandler {
         if (event.phase == TickEvent.Phase.END) {
             tickCounter++;
             MinecraftServer server = event.getServer();
-            ServerLevel overworld = server != null ? server.getLevel(OVERWORLD_KEY) : null;
+            ServerLevel overworld = server != null ? server.getLevel(Level.OVERWORLD) : null;
 
             if (startupRestoreDelayTicks >= 0) {
                 if (startupRestoreDelayTicks-- == 0) {
@@ -276,14 +276,8 @@ public class ServerTickHandler {
      * 服务器启动时调用
      */
     public static void onServerStart(MinecraftServer server) {
-        playerSleepingStates.clear();
-        scheduledBuilderRefreshes.clear();
-        delayedPlayer = null;
-        delayTicks = 0;
+        resetTransientServerState();
         startupRestoreDelayTicks = STARTUP_RESTORE_DELAY;
-        morningWorkTriggered = false;
-        noonSpawnTriggered = false;
-        marriageTriggered = false;
         NPCFamilyManager.onServerStart();
         LOGGER.info("服务器启动，重置玩家睡眠状态跟踪器");
 
@@ -291,6 +285,26 @@ public class ServerTickHandler {
         // 商业/工业/农民处理器由 WorldEvents.onServerStarting 按依赖顺序初始化）
         NPCRestHandler.stopAllResting();
         LOGGER.info("服务器启动，重置所有NPC休息状态");
+    }
+
+    @SubscribeEvent
+    public static void onServerStopping(ServerStoppingEvent event) {
+        resetTransientServerState();
+        com.xiaoliang.simukraft.world.IndustrialHiredData.clearAnimalGenerationData();
+        com.xiaoliang.simukraft.client.gui.LogisticsBoxData.clearServerAll();
+    }
+
+    public static void resetTransientServerState() {
+        playerSleepingStates.clear();
+        synchronized (scheduledBuilderRefreshes) {
+            scheduledBuilderRefreshes.clear();
+        }
+        delayedPlayer = null;
+        delayTicks = 0;
+        startupRestoreDelayTicks = -1;
+        morningWorkTriggered = false;
+        noonSpawnTriggered = false;
+        marriageTriggered = false;
     }
 
     private static void restoreHiredNpcWorkStates(MinecraftServer server) {
@@ -353,34 +367,53 @@ public class ServerTickHandler {
         long executeTick = level.getGameTime() + Math.max(0, delayTicks);
         BlockPos immutablePos = containerPos.immutable();
         ResourceKey<Level> dimension = level.dimension();
-        for (ScheduledBuilderRefresh scheduledRefresh : scheduledBuilderRefreshes) {
-            if (scheduledRefresh.dimension.equals(dimension) && scheduledRefresh.containerPos.equals(immutablePos)) {
-                scheduledRefresh.executeTick = Math.min(scheduledRefresh.executeTick, executeTick);
-                return;
+        synchronized (scheduledBuilderRefreshes) {
+            for (ScheduledBuilderRefresh scheduledRefresh : scheduledBuilderRefreshes) {
+                if (scheduledRefresh.dimension.equals(dimension) && scheduledRefresh.containerPos.equals(immutablePos)) {
+                    scheduledRefresh.executeTick = Math.min(scheduledRefresh.executeTick, executeTick);
+                    return;
+                }
             }
+            scheduledBuilderRefreshes.add(new ScheduledBuilderRefresh(dimension, immutablePos, executeTick));
         }
-        scheduledBuilderRefreshes.add(new ScheduledBuilderRefresh(dimension, immutablePos, executeTick));
     }
 
     private static void processScheduledBuilderRefreshes(MinecraftServer server) {
-        if (server == null || scheduledBuilderRefreshes.isEmpty()) {
+        if (server == null) {
             return;
         }
 
-        Iterator<ScheduledBuilderRefresh> iterator = scheduledBuilderRefreshes.iterator();
-        while (iterator.hasNext()) {
-            ScheduledBuilderRefresh scheduledRefresh = iterator.next();
-            ServerLevel level = server.getLevel(scheduledRefresh.dimension);
-            if (level == null) {
+        List<ScheduledBuilderRefresh> dueRefreshes = null;
+        synchronized (scheduledBuilderRefreshes) {
+            if (scheduledBuilderRefreshes.isEmpty()) {
+                return;
+            }
+            Iterator<ScheduledBuilderRefresh> iterator = scheduledBuilderRefreshes.iterator();
+            while (iterator.hasNext()) {
+                ScheduledBuilderRefresh scheduledRefresh = iterator.next();
+                ServerLevel level = server.getLevel(scheduledRefresh.dimension);
+                if (level == null) {
+                    iterator.remove();
+                    continue;
+                }
+                if (level.getGameTime() < scheduledRefresh.executeTick) {
+                    continue;
+                }
+                if (dueRefreshes == null) {
+                    dueRefreshes = new ArrayList<>();
+                }
+                dueRefreshes.add(scheduledRefresh);
                 iterator.remove();
-                continue;
             }
-            if (level.getGameTime() < scheduledRefresh.executeTick) {
-                continue;
-            }
+        }
 
-            refreshNearbyBuildersForContainer(level, scheduledRefresh.containerPos);
-            iterator.remove();
+        if (dueRefreshes != null) {
+            for (ScheduledBuilderRefresh scheduledRefresh : dueRefreshes) {
+                ServerLevel level = server.getLevel(scheduledRefresh.dimension);
+                if (level != null) {
+                    refreshNearbyBuildersForContainer(level, scheduledRefresh.containerPos);
+                }
+            }
         }
     }
 

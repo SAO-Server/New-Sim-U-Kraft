@@ -7,16 +7,16 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 
 import javax.annotation.Nullable;
-import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * 其他控制盒客户端缓存
  */
 public final class OtherControlBoxClientData {
-    private static final Map<BlockPos, UUID> HIRED_DOCTORS = new HashMap<>();
-    private static final Map<BlockPos, String> BUILDING_FILE_NAMES = new HashMap<>();
+    private static final Map<BlockPos, UUID> HIRED_DOCTORS = new ConcurrentHashMap<>();
+    private static final Map<BlockPos, String> BUILDING_FILE_NAMES = new ConcurrentHashMap<>();
 
     private OtherControlBoxClientData() {
     }
@@ -92,5 +92,10 @@ public final class OtherControlBoxClientData {
         }
         HIRED_DOCTORS.remove(pos);
         BUILDING_FILE_NAMES.remove(pos);
+    }
+
+    public static void clearAll() {
+        HIRED_DOCTORS.clear();
+        BUILDING_FILE_NAMES.clear();
     }
 }

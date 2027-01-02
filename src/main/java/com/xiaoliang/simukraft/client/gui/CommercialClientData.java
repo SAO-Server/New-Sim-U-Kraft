@@ -18,16 +18,28 @@ import org.apache.logging.log4j.Logger;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
 
 public class CommercialClientData {
     private static final Logger LOGGER = LogManager.getLogger();
-    private static final Map<BlockPos, UUID> hiredEmployeeUuids = new HashMap<>();
-    private static final Map<BlockPos, CustomEntity> hiredEmployees = new HashMap<>();
-    private static final Map<UUID, String> npcNames = new HashMap<>();
-    private static final Map<BlockPos, String> jobTypes = new HashMap<>();
-    private static final Map<BlockPos, String> buildingFileNames = new HashMap<>();
-    private static final Map<BlockPos, Map<String, CommercialHiredData.StockInfo>> stockData = new HashMap<>();
-    private static boolean dataLoaded = false;
+    private static final Map<BlockPos, UUID> hiredEmployeeUuids = new ConcurrentHashMap<>();
+    private static final Map<BlockPos, CustomEntity> hiredEmployees = new ConcurrentHashMap<>();
+    private static final Map<UUID, String> npcNames = new ConcurrentHashMap<>();
+    private static final Map<BlockPos, String> jobTypes = new ConcurrentHashMap<>();
+    private static final Map<BlockPos, String> buildingFileNames = new ConcurrentHashMap<>();
+    private static final Map<BlockPos, Map<String, CommercialHiredData.StockInfo>> stockData = new ConcurrentHashMap<>();
+    private static volatile boolean dataLoaded = false;
+
+    private static <K, V> void putOrRemove(Map<K, V> map, K key, V value) {
+        if (key == null) {
+            return;
+        }
+        if (value == null) {
+            map.remove(key);
+        } else {
+            map.put(key, value);
+        }
+    }
 
     public static class HireInfo {
         public final UUID npcUuid;
@@ -66,18 +78,21 @@ public class CommercialClientData {
         for (Map.Entry<BlockPos, CommercialHiredData.CommercialHireInfo> entry : loadedData.entrySet()) {
             BlockPos commercialPos = entry.getKey();
             CommercialHiredData.CommercialHireInfo info = entry.getValue();
+            if (commercialPos == null || info == null) {
+                continue;
+            }
             UUID npcUuid = info.getNpcUuid();
             String jobType = info.getJobType();
             String buildingFileName = info.getBuildingFileName();
 
-            CustomEntity npc = findNPCByUuid(npcUuid, server);
+            CustomEntity npc = npcUuid != null ? findNPCByUuid(npcUuid, server) : null;
             if (npc != null) {
-                hiredEmployeeUuids.put(commercialPos, npcUuid);
+                putOrRemove(hiredEmployeeUuids, commercialPos, npcUuid);
                 hiredEmployees.put(commercialPos, npc);
-                jobTypes.put(commercialPos, jobType);
-                buildingFileNames.put(commercialPos, buildingFileName);
+                putOrRemove(jobTypes, commercialPos, jobType);
+                putOrRemove(buildingFileNames, commercialPos, buildingFileName);
 
-                npcNames.put(npcUuid, npc.getFullName());
+                putOrRemove(npcNames, npcUuid, npc.getFullName());
 
                 npc.setJob(jobType);
                 npc.setWorkStatus(WorkStatus.WORKING);
@@ -85,17 +100,17 @@ public class CommercialClientData {
 
                 LOGGER.debug("CommercialClientData: 加载商业建筑员工数据，位置={}, NPC UUID={}, 名称={}, 职位={}, 建筑={}", commercialPos, npcUuid, npc.getFullName(), jobType, buildingFileName);
             } else {
-                String npcName = com.xiaoliang.simukraft.utils.NPCDataManager.getNPCNameByUUID(server, npcUuid);
-                npcNames.put(npcUuid, npcName);
-                hiredEmployeeUuids.put(commercialPos, npcUuid);
-                hiredEmployees.put(commercialPos, null);
-                jobTypes.put(commercialPos, jobType);
-                buildingFileNames.put(commercialPos, buildingFileName);
+                String npcName = npcUuid != null ? com.xiaoliang.simukraft.utils.NPCDataManager.getNPCNameByUUID(server, npcUuid) : null;
+                putOrRemove(npcNames, npcUuid, npcName);
+                putOrRemove(hiredEmployeeUuids, commercialPos, npcUuid);
+                hiredEmployees.remove(commercialPos);
+                putOrRemove(jobTypes, commercialPos, jobType);
+                putOrRemove(buildingFileNames, commercialPos, buildingFileName);
                 LOGGER.debug("CommercialClientData: 加载商业建筑员工数据，位置={}, NPC UUID={}, 名称={}, 职位={}, 建筑={} (实体不存在)", commercialPos, npcUuid, npcName, jobType, buildingFileName);
             }
         }
 
-        LOGGER.info("CommercialClientData: 共加载 {} 个商业建筑雇佣数据", hiredEmployees.size());
+        LOGGER.info("CommercialClientData: 共加载 {} 个商业建筑雇佣数据", hiredEmployeeUuids.size());
     }
 
     private static CustomEntity findNPCByUuid(UUID uuid, MinecraftServer server) {
@@ -131,12 +146,15 @@ public class CommercialClientData {
     }
 
     public static void setHiredEmployee(BlockPos commercialPos, CustomEntity npc, String jobType) {
-        hiredEmployees.put(commercialPos, npc);
-        jobTypes.put(commercialPos, jobType);
+        if (commercialPos == null) {
+            return;
+        }
+        putOrRemove(hiredEmployees, commercialPos, npc);
+        putOrRemove(jobTypes, commercialPos, jobType);
         if (npc != null) {
             UUID npcUuid = npc.getUUID();
-            hiredEmployeeUuids.put(commercialPos, npcUuid);
-            npcNames.put(npcUuid, npc.getFullName());
+            putOrRemove(hiredEmployeeUuids, commercialPos, npcUuid);
+            putOrRemove(npcNames, npcUuid, npc.getFullName());
             LOGGER.debug("CommercialClientData: 设置雇佣员工（客户端），位置={}, NPC UUID={}, 名称={}, 职位={}", commercialPos, npcUuid, npc.getFullName(), jobType);
         }
     }
@@ -146,32 +164,35 @@ public class CommercialClientData {
     }
 
     public static void setHiredEmployee(BlockPos commercialPos, UUID npcUuid, String jobType, String buildingFileName) {
+        if (commercialPos == null) {
+            return;
+        }
         var minecraft = Minecraft.getInstance();
         CustomEntity npc = null;
 
-        if (minecraft.level != null) {
+        if (npcUuid != null && minecraft.level != null) {
             for (var entity : minecraft.level.entitiesForRendering()) {
                 if (entity instanceof CustomEntity && entity.getUUID().equals(npcUuid)) {
                     npc = (CustomEntity) entity;
-                    npcNames.put(npcUuid, npc.getFullName());
+                    putOrRemove(npcNames, npcUuid, npc.getFullName());
                     LOGGER.debug("CommercialClientData: 通过UUID设置雇佣员工，找到NPC实体，名称: {}", npc.getFullName());
                     break;
                 }
             }
         }
 
-        hiredEmployeeUuids.put(commercialPos, npcUuid);
-        hiredEmployees.put(commercialPos, npc);
-        jobTypes.put(commercialPos, jobType);
+        putOrRemove(hiredEmployeeUuids, commercialPos, npcUuid);
+        putOrRemove(hiredEmployees, commercialPos, npc);
+        putOrRemove(jobTypes, commercialPos, jobType);
         if (buildingFileName != null && !buildingFileName.isEmpty()) {
             buildingFileNames.put(commercialPos, buildingFileName);
         }
 
-        if (npc == null) {
+        if (npc == null && npcUuid != null) {
             var server = minecraft.getSingleplayerServer();
             if (server != null) {
                 String npcName = com.xiaoliang.simukraft.utils.NPCDataManager.getNPCNameByUUID(server, npcUuid);
-                npcNames.put(npcUuid, npcName);
+                putOrRemove(npcNames, npcUuid, npcName);
                 LOGGER.debug("CommercialClientData: 通过UUID设置雇佣员工，未找到NPC实体，从npcdata获取名称: {}", npcName);
             }
         }
@@ -180,24 +201,27 @@ public class CommercialClientData {
     }
 
     public static void setBuildingFileName(BlockPos commercialPos, String buildingFileName) {
-        if (buildingFileName != null && !buildingFileName.isEmpty()) {
+        if (commercialPos != null && buildingFileName != null && !buildingFileName.isEmpty()) {
             buildingFileNames.put(commercialPos, buildingFileName);
             LOGGER.debug("CommercialClientData: 设置建筑文件名，位置={}, 文件名={}", commercialPos, buildingFileName);
         }
     }
 
     public static String getBuildingFileName(BlockPos commercialPos) {
-        return buildingFileNames.get(commercialPos);
+        return commercialPos != null ? buildingFileNames.get(commercialPos) : null;
     }
 
     public static void setJobType(BlockPos commercialPos, String jobType) {
-        if (jobType != null && !jobType.isEmpty()) {
+        if (commercialPos != null && jobType != null && !jobType.isEmpty()) {
             jobTypes.put(commercialPos, jobType);
             LOGGER.debug("CommercialClientData: 设置职业类型，位置={}, 职业={}", commercialPos, jobType);
         }
     }
 
     public static void clearHiredEmployee(BlockPos commercialPos) {
+        if (commercialPos == null) {
+            return;
+        }
         UUID npcUuid = hiredEmployeeUuids.remove(commercialPos);
         if (npcUuid != null) {
             npcNames.remove(npcUuid);
@@ -209,21 +233,33 @@ public class CommercialClientData {
     }
 
     public static boolean hasHiredEmployee(BlockPos commercialPos) {
+        if (commercialPos == null) {
+            return false;
+        }
         syncLoadedData();
-        return hiredEmployees.containsKey(commercialPos);
+        return hiredEmployees.containsKey(commercialPos) || hiredEmployeeUuids.containsKey(commercialPos);
     }
 
     public static CustomEntity getHiredEmployee(BlockPos commercialPos) {
+        if (commercialPos == null) {
+            return null;
+        }
         syncLoadedData();
         return hiredEmployees.get(commercialPos);
     }
 
     public static UUID getHiredEmployeeUUID(BlockPos commercialPos) {
+        if (commercialPos == null) {
+            return null;
+        }
         syncLoadedData();
         return hiredEmployeeUuids.get(commercialPos);
     }
 
     public static String getJobType(BlockPos commercialPos) {
+        if (commercialPos == null) {
+            return null;
+        }
         syncLoadedData();
         return jobTypes.get(commercialPos);
     }
@@ -268,23 +304,26 @@ public class CommercialClientData {
             for (Map.Entry<BlockPos, CommercialHiredData.CommercialHireInfo> entry : loadedData.entrySet()) {
                 BlockPos commercialPos = entry.getKey();
                 CommercialHiredData.CommercialHireInfo info = entry.getValue();
+                if (commercialPos == null || info == null) {
+                    continue;
+                }
                 UUID npcUuid = info.getNpcUuid();
                 String jobType = info.getJobType();
                 String buildingFileName = info.getBuildingFileName();
 
-                hiredEmployeeUuids.put(commercialPos, npcUuid);
-                jobTypes.put(commercialPos, jobType);
-                buildingFileNames.put(commercialPos, buildingFileName);
+                putOrRemove(hiredEmployeeUuids, commercialPos, npcUuid);
+                putOrRemove(jobTypes, commercialPos, jobType);
+                putOrRemove(buildingFileNames, commercialPos, buildingFileName);
 
                 if (npcUuid != null) {
                     CustomEntity npc = findNPCByUuid(npcUuid, server);
                     if (npc != null) {
                         hiredEmployees.put(commercialPos, npc);
-                        npcNames.put(npcUuid, npc.getFullName());
+                        putOrRemove(npcNames, npcUuid, npc.getFullName());
                     } else {
                         String npcName = com.xiaoliang.simukraft.utils.NPCDataManager.getNPCNameByUUID(server, npcUuid);
-                        npcNames.put(npcUuid, npcName);
-                        hiredEmployees.put(commercialPos, null);
+                        putOrRemove(npcNames, npcUuid, npcName);
+                        hiredEmployees.remove(commercialPos);
                     }
                 }
             }
@@ -293,8 +332,8 @@ public class CommercialClientData {
             CommercialHiredData.loadStockData(server);
             for (BlockPos pos : CommercialHiredData.getAllStockPositions()) {
                 Map<String, CommercialHiredData.StockInfo> stock = CommercialHiredData.getAllStockForPos(pos);
-                if (!stock.isEmpty()) {
-                    stockData.put(pos, new HashMap<>(stock));
+                if (pos != null && !stock.isEmpty()) {
+                    stockData.put(pos, new ConcurrentHashMap<>(stock));
                 }
             }
 
@@ -312,7 +351,7 @@ public class CommercialClientData {
                     CustomEntity npc = findNPCByUuid(npcUuid, server);
                     if (npc != null) {
                         hiredEmployees.put(pos, npc);
-                        npcNames.put(npcUuid, npc.getFullName());
+                        putOrRemove(npcNames, npcUuid, npc.getFullName());
                         String jobType = jobTypes.get(pos);
                         String buildingFileName = buildingFileNames.get(pos);
                         if (jobType != null && jobType.equals(npc.getJob())) {
@@ -340,15 +379,21 @@ public class CommercialClientData {
     }
 
     public static void fireEmployee(CustomEntity npc) {
+        if (npc == null) {
+            return;
+        }
         UUID npcUuid = npc.getUUID();
         fireEmployeeByUUID(npcUuid);
     }
 
     public static void fireEmployeeByUUID(UUID npcUuid) {
+        if (npcUuid == null) {
+            return;
+        }
         Set<BlockPos> positionsToClear = new HashSet<>();
 
         for (var entry : hiredEmployeeUuids.entrySet()) {
-            if (entry.getValue().equals(npcUuid)) {
+            if (Objects.equals(entry.getValue(), npcUuid)) {
                 positionsToClear.add(entry.getKey());
             }
         }
@@ -363,10 +408,17 @@ public class CommercialClientData {
     }
 
     public static Map<String, CommercialHiredData.StockInfo> getStock(BlockPos pos) {
-        return stockData.getOrDefault(pos, new HashMap<>());
+        if (pos == null) {
+            return new HashMap<>();
+        }
+        Map<String, CommercialHiredData.StockInfo> posStock = stockData.get(pos);
+        return posStock != null ? new HashMap<>(posStock) : new HashMap<>();
     }
 
     public static CommercialHiredData.StockInfo getStockItem(BlockPos pos, String itemId) {
+        if (pos == null || itemId == null) {
+            return null;
+        }
         Map<String, CommercialHiredData.StockInfo> posStock = stockData.get(pos);
         if (posStock != null) {
             return posStock.get(itemId);
@@ -375,19 +427,38 @@ public class CommercialClientData {
     }
 
     public static void setStock(BlockPos pos, Map<String, CommercialHiredData.StockInfo> stock) {
-        stockData.put(pos, stock);
+        if (pos == null) {
+            return;
+        }
+        if (stock == null) {
+            stockData.remove(pos);
+            return;
+        }
+        stockData.put(pos, new ConcurrentHashMap<>(stock));
     }
 
     public static void updateStock(BlockPos pos, String itemId, CommercialHiredData.StockInfo stockInfo) {
-        stockData.computeIfAbsent(pos, k -> new HashMap<>()).put(itemId, stockInfo);
+        if (pos == null || itemId == null) {
+            return;
+        }
+        if (stockInfo == null) {
+            Map<String, CommercialHiredData.StockInfo> existing = stockData.get(pos);
+            if (existing != null) {
+                existing.remove(itemId);
+            }
+            return;
+        }
+        stockData.computeIfAbsent(pos, k -> new ConcurrentHashMap<>()).put(itemId, stockInfo);
     }
 
     public static void clearStock(BlockPos pos) {
-        stockData.remove(pos);
+        if (pos != null) {
+            stockData.remove(pos);
+        }
     }
 
     public static boolean hasStockData(BlockPos pos) {
-        return stockData.containsKey(pos);
+        return pos != null && stockData.containsKey(pos);
     }
 
     public static String getJobName(String buildingFileName) {

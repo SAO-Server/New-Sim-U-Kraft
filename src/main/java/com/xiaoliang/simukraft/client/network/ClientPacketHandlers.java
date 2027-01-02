@@ -332,14 +332,14 @@ public final class ClientPacketHandlers {
     }
 
     private static ItemStack createItemStackFromBlockId(String blockId) {
-        try {
-            ResourceLocation resourceLocation = new ResourceLocation(blockId);
-            Block block = ForgeRegistries.BLOCKS.getValue(resourceLocation);
-            if (block != null && block.asItem() != Items.AIR) {
-                return new ItemStack(block.asItem());
+        if (blockId != null && !blockId.isBlank()) {
+            ResourceLocation resourceLocation = ResourceLocation.tryParse(blockId);
+            if (resourceLocation != null) {
+                Block block = ForgeRegistries.BLOCKS.getValue(resourceLocation);
+                if (block != null && block.asItem() != Items.AIR) {
+                    return new ItemStack(block.asItem());
+                }
             }
-        } catch (Exception e) {
-            // fallback to barrier item
         }
         return new ItemStack(Items.BARRIER);
     }

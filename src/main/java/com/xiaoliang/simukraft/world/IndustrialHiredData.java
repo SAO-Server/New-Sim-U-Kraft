@@ -21,13 +21,14 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 public class IndustrialHiredData {
     private static final Gson gson = new Gson();
     private static final String ANIMAL_GENERATION_DATA_FILE = "industrial_animal_generation.json";
     
     // 存储每个工业建筑位置的动物生成状态
-    private static final Map<BlockPos, Map<String, AnimalGenerationData>> animalGenerationData = new HashMap<>();
+    private static final Map<BlockPos, Map<String, AnimalGenerationData>> animalGenerationData = new ConcurrentHashMap<>();
     
     public static class AnimalGenerationData {
         public boolean hasGenerated;
@@ -155,6 +156,9 @@ public class IndustrialHiredData {
     // ========== 动物生成数据管理方法 ==========
     
     public static boolean hasGeneratedAnimals(BlockPos pos, String animalType) {
+        if (pos == null || animalType == null) {
+            return false;
+        }
         Map<String, AnimalGenerationData> posData = animalGenerationData.get(pos);
         if (posData == null) return false;
         AnimalGenerationData data = posData.get(animalType);
@@ -162,8 +166,15 @@ public class IndustrialHiredData {
     }
     
     public static void markAnimalsGenerated(BlockPos pos, String animalType, int count) {
-        animalGenerationData.computeIfAbsent(pos, k -> new HashMap<>())
+        if (pos == null || animalType == null) {
+            return;
+        }
+        animalGenerationData.computeIfAbsent(pos.immutable(), k -> new ConcurrentHashMap<>())
                 .put(animalType, new AnimalGenerationData(true, count, System.currentTimeMillis()));
+    }
+
+    public static void clearAnimalGenerationData() {
+        animalGenerationData.clear();
     }
     
     public static void saveAnimalGenerationData(MinecraftServer server) {
@@ -223,7 +234,7 @@ public class IndustrialHiredData {
                     try {
                         BlockPos pos = parseBlockPos(entry.getKey());
                         JsonObject animalTypes = entry.getValue().getAsJsonObject();
-                        Map<String, AnimalGenerationData> posData = new HashMap<>();
+                        Map<String, AnimalGenerationData> posData = new ConcurrentHashMap<>();
                         
                         for (Map.Entry<String, com.google.gson.JsonElement> animalEntry : animalTypes.entrySet()) {
                             JsonObject animalData = animalEntry.getValue().getAsJsonObject();
