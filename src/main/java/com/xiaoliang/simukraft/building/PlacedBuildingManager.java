@@ -318,7 +318,7 @@ public class PlacedBuildingManager {
                     new EmploymentCommands.WorkBlockRemovedCommand(dimensionId, building.controlBoxPos)
             );
             if (releaseResult.success() && releaseResult.assignment() != null) {
-                com.xiaoliang.simukraft.network.EmploymentCommandPacket.applyFireSideEffectsAndBroadcast(
+                com.xiaoliang.simukraft.employment.service.EmploymentActionHandler.applyFireSideEffectsAndBroadcast(
                         server, releaseResult.assignment(), false
                 );
                 LOGGER.info("[PlacedBuildingManager] 已解雇建筑 {} 的员工", building.buildingName);

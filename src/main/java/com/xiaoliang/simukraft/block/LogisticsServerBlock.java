@@ -63,7 +63,7 @@ public class LogisticsServerBlock extends Block {
                     )
             );
             if (releaseResult.success() && releaseResult.assignment() != null) {
-                com.xiaoliang.simukraft.network.EmploymentCommandPacket.applyFireSideEffectsAndBroadcast(
+                com.xiaoliang.simukraft.employment.service.EmploymentActionHandler.applyFireSideEffectsAndBroadcast(
                         server, releaseResult.assignment(), false
                 );
                 UUID npcUuid = releaseResult.assignment().npcUuid();

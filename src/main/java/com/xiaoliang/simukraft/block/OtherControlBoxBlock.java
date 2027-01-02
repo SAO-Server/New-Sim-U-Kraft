@@ -5,9 +5,9 @@ import com.xiaoliang.simukraft.building.ConstructionBoxMapping;
 import com.xiaoliang.simukraft.building.MedicalBuildingManager;
 import com.xiaoliang.simukraft.client.gui.ClientScreenHooks;
 import com.xiaoliang.simukraft.employment.domain.JobType;
+import com.xiaoliang.simukraft.employment.service.EmploymentActionHandler;
 import com.xiaoliang.simukraft.employment.service.EmploymentCommands;
 import com.xiaoliang.simukraft.employment.service.EmploymentServices;
-import com.xiaoliang.simukraft.network.EmploymentCommandPacket;
 import com.xiaoliang.simukraft.utils.CityMessageUtils;
 import com.xiaoliang.simukraft.utils.FileUtils;
 import com.xiaoliang.simukraft.utils.NPCDataManager;
@@ -94,7 +94,7 @@ public class OtherControlBoxBlock extends Block {
                     new EmploymentCommands.WorkBlockRemovedCommand(serverLevel.dimension().location().toString(), pos)
             );
             if (releaseResult.success() && releaseResult.assignment() != null) {
-                EmploymentCommandPacket.applyFireSideEffectsAndBroadcast(server, releaseResult.assignment(), false);
+                EmploymentActionHandler.applyFireSideEffectsAndBroadcast(server, releaseResult.assignment(), false);
 
                 var npc = BaseBuildingHiredData.findNPCByUuid(server, releaseResult.assignment().npcUuid());
                 if (releaseResult.assignment().jobType() == JobType.DOCTOR) {

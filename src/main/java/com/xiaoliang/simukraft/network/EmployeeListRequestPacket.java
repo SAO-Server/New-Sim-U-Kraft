@@ -99,6 +99,10 @@ public class EmployeeListRequestPacket {
                     String actualJobType = getCommercialJobType(server, npcUuid);
                     job = actualJobType != null ? actualJobType : "unknown";
                     buildingFileName = getCommercialBuildingFileName(server, npcUuid, job);
+                } else if (assignment.workBlockType() == com.xiaoliang.simukraft.employment.domain.WorkBlockType.OTHER_CONTROL_BOX) {
+                    workplaceType = "other_control_box";
+                    job = assignment.jobType() != null ? assignment.jobType().name().toLowerCase(java.util.Locale.ROOT) : "doctor";
+                    buildingFileName = getOtherBuildingFileName(server, workplacePos);
                 } else {
                     // 对于其他类型，使用原来的逻辑
                     job = assignment.jobType() != null ? assignment.jobType().name().toLowerCase() : "unknown";
@@ -239,7 +243,7 @@ public class EmployeeListRequestPacket {
     /**
      * 根据职业获取工作地点类型
      */
-    private static String getWorkplaceTypeByJob(String job) {
+    static String getWorkplaceTypeByJob(String job) {
         // 首先检查是否是商业建筑职业（统一使用CommercialBuildingManager）
         if (com.xiaoliang.simukraft.building.CommercialBuildingManager.isCommercialJobType(job)) {
             return "commercial";
@@ -250,6 +254,7 @@ public class EmployeeListRequestPacket {
             case "shepherd" -> "wool_farm";
             case "butcher" -> "beef_farm";
             case "farmer" -> "farmland";
+            case "doctor" -> "other_control_box";
             case "warehouse_manager" -> "warehouse";
             default -> null; // 未知类型，需要进一步判断
         };
@@ -281,5 +286,16 @@ public class EmployeeListRequestPacket {
             }
         }
         return null;
+    }
+
+    private static String getOtherBuildingFileName(MinecraftServer server, BlockPos workplacePos) {
+        if (server == null || workplacePos == null) {
+            return null;
+        }
+        var boxData = com.xiaoliang.simukraft.building.ControlBoxDataManager.readControlBox(server, workplacePos, "other_control_box");
+        if (boxData == null || boxData.buildingFileName == null || boxData.buildingFileName.isBlank()) {
+            return null;
+        }
+        return boxData.buildingFileName;
     }
 }

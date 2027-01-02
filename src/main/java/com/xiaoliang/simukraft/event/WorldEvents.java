@@ -103,6 +103,8 @@ public class WorldEvents {
                 com.xiaoliang.simukraft.job.jobs.warehousemanager.WarehouseManagerWorkService.INSTANCE.startDailyWork(serverLevel);
                 // 同时恢复规划师工作状态
                 com.xiaoliang.simukraft.job.jobs.planner.PlannerWorkService.INSTANCE.startDailyWork(serverLevel);
+                // 同时恢复医生工作状态
+                com.xiaoliang.simukraft.job.jobs.doctor.DoctorWorkService.INSTANCE.startDailyWork(serverLevel);
             }
             // 5分钟后停止尝试
             if (buildBoxRestoreTickCounter > 6000) {
@@ -414,8 +416,9 @@ public class WorldEvents {
             }
         }
 
-        // 恢复仓库管理员工作状态（每天早上6点）
+        // 恢复仓库管理员和医生工作状态（每天早上6点）
         com.xiaoliang.simukraft.job.jobs.warehousemanager.WarehouseManagerWorkService.INSTANCE.startDailyWork(level);
+        com.xiaoliang.simukraft.job.jobs.doctor.DoctorWorkService.INSTANCE.startDailyWork(level);
     }
 
     // 注意：早晨音效和税收已经通过 detectMorningTransition 方法基于时间检测触发
@@ -951,6 +954,7 @@ public class WorldEvents {
 
         // 服务器停止时保存动物生成数据
         com.xiaoliang.simukraft.job.core.JobRuntimeService.get().onServerStopping(event.getServer().overworld());
+        com.xiaoliang.simukraft.job.jobs.doctor.DoctorWorkService.INSTANCE.onServerStop(event.getServer().overworld());
         com.xiaoliang.simukraft.employment.service.EmploymentServices.clear(event.getServer());
 
         IndustrialHiredData.saveAnimalGenerationData(event.getServer());
@@ -989,6 +993,7 @@ public class WorldEvents {
         // 检查是否是工作方块
         boolean isWorkBlock = state.is(com.xiaoliang.simukraft.init.ModBlocks.INDUSTRIAL_CONTROL_BOX.get())
             || state.is(com.xiaoliang.simukraft.init.ModBlocks.COMMERCIAL_CONTROL_BOX.get())
+            || state.is(com.xiaoliang.simukraft.init.ModBlocks.OTHER_CONTROL_BOX.get())
             || state.is(com.xiaoliang.simukraft.init.ModBlocks.NSUK_FARMLAND_BOX.get())
             || state.is(com.xiaoliang.simukraft.init.ModBlocks.BUILD_BOX.get())
             || state.is(com.xiaoliang.simukraft.init.ModBlocks.LOGISTICS_SERVER_BOX.get())
@@ -1003,7 +1008,7 @@ public class WorldEvents {
 
         if (releaseResult.success() && releaseResult.assignment() != null) {
             var assignment = releaseResult.assignment();
-            com.xiaoliang.simukraft.network.EmploymentCommandPacket.applyFireSideEffectsAndBroadcast(server, assignment, false);
+            com.xiaoliang.simukraft.employment.service.EmploymentActionHandler.applyFireSideEffectsAndBroadcast(server, assignment, false);
 
             // 根据方块类型清理对应的雇佣数据
             if (state.is(com.xiaoliang.simukraft.init.ModBlocks.INDUSTRIAL_CONTROL_BOX.get())) {
