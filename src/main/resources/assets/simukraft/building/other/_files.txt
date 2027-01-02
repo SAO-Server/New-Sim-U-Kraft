@@ -30,8 +30,8 @@ chengshishizilko.nbt
 chengshishizilko.sk
 chengshishizilukou.nbt
 chengshishizilukou.sk
-chengshiTzilukou.nbt
-chengshiTzilukou.sk
+chengshitzilukou.nbt
+chengshitzilukou.sk
 chengshiwanlu.nbt
 chengshiwanlu.sk
 chengshjipolu.nbt
@@ -40,8 +40,8 @@ chengwaidaolu.nbt
 chengwaidaolu.sk
 chuzuche0.nbt
 chuzuche0.sk
-complexGathingSite.nbt
-complexGathingSite.sk
+complexgathingsite.nbt
+complexgathingsite.sk
 danhetenghuang1.nbt
 danhetenghuang1.sk
 diyumen.nbt
@@ -129,8 +129,8 @@ shizhuanchengqiangjiao.nbt
 shizhuanchengqiangjiao.sk
 shuangzita.nbt
 shuangzita.sk
-simpleZhonglou.nbt
-simpleZhonglou.sk
+simplezhonglou.nbt
+simplezhonglou.sk
 slszg.nbt
 slszg.sk
 t34tanke.nbt
@@ -141,8 +141,8 @@ tiankongzhicheng.nbt
 tiankongzhicheng.sk
 tianqitanke.nbt
 tianqitanke.sk
-townWarehouse.nbt
-townWarehouse.sk
+townwarehouse.nbt
+townwarehouse.sk
 xiadie1.nbt
 xiadie1.sk
 xiandaiqiaoliangliangduan.nbt

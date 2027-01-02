@@ -48,7 +48,7 @@ public class CommercialBuildingManager {
     
     // 已知的商业建筑ID列表（用于从类路径复制）
     private static final String[] KNOWN_BUILDING_IDS = {
-        "JCSD", "SGD", "YY", "YH"
+        "jcsd", "sgd", "yy", "yh"
     };
     
     /**
@@ -122,11 +122,11 @@ public class CommercialBuildingManager {
      */
     private static boolean copyBuildingFiles(String buildingId, Path userConfigDir) {
         boolean skCopied = false;
-        
+        String normalizedId = buildingId.toLowerCase(Locale.ROOT);
+
         // 复制SK文件
-        String skFileName = buildingId + ".sk";
-        try (InputStream is = CommercialBuildingManager.class.getClassLoader()
-                .getResourceAsStream(DEFAULT_CONFIG_PATH + "/" + skFileName)) {
+        String skFileName = normalizedId + ".sk";
+        try (InputStream is = openCommercialResourceStream(buildingId, ".sk")) {
             if (is != null) {
                 Path targetSkFile = userConfigDir.resolve(skFileName);
                 Files.copy(is, targetSkFile, StandardCopyOption.REPLACE_EXISTING);
@@ -135,11 +135,10 @@ public class CommercialBuildingManager {
         } catch (Exception e) {
             LOGGER.error("[CommercialBuildingManager] 复制SK文件失败: {}", skFileName, e);
         }
-        
+
         // 复制JSON文件
-        String jsonFileName = buildingId + ".json";
-        try (InputStream is = CommercialBuildingManager.class.getClassLoader()
-                .getResourceAsStream(DEFAULT_CONFIG_PATH + "/" + jsonFileName)) {
+        String jsonFileName = normalizedId + ".json";
+        try (InputStream is = openCommercialResourceStream(buildingId, ".json")) {
             if (is != null) {
                 Path targetJsonFile = userConfigDir.resolve(jsonFileName);
                 Files.copy(is, targetJsonFile, StandardCopyOption.REPLACE_EXISTING);
@@ -147,11 +146,10 @@ public class CommercialBuildingManager {
         } catch (Exception e) {
             LOGGER.error("[CommercialBuildingManager] 复制JSON文件失败: {}", jsonFileName, e);
         }
-        
+
         // 复制NBT文件（如果存在）
-        String nbtFileName = buildingId + ".nbt";
-        try (InputStream is = CommercialBuildingManager.class.getClassLoader()
-                .getResourceAsStream(DEFAULT_CONFIG_PATH + "/" + nbtFileName)) {
+        String nbtFileName = normalizedId + ".nbt";
+        try (InputStream is = openCommercialResourceStream(buildingId, ".nbt")) {
             if (is != null) {
                 Path targetNbtFile = userConfigDir.resolve(nbtFileName);
                 Files.copy(is, targetNbtFile, StandardCopyOption.REPLACE_EXISTING);
@@ -160,8 +158,18 @@ public class CommercialBuildingManager {
         } catch (Exception e) {
             // NBT文件是可选的，不报错
         }
-        
+
         return skCopied;
+    }
+
+    private static InputStream openCommercialResourceStream(String buildingId, String suffix) {
+        ClassLoader cl = CommercialBuildingManager.class.getClassLoader();
+        String lowerId = buildingId.toLowerCase(Locale.ROOT);
+        InputStream stream = cl.getResourceAsStream(DEFAULT_CONFIG_PATH + "/" + lowerId + suffix);
+        if (stream != null || lowerId.equals(buildingId)) {
+            return stream;
+        }
+        return cl.getResourceAsStream(DEFAULT_CONFIG_PATH + "/" + buildingId + suffix);
     }
     
     /**
@@ -197,8 +205,11 @@ public class CommercialBuildingManager {
                     if (config != null) {
                         config.setBuildingId(buildingId);
 
-                        // 尝试加载对应的JSON文件
+                        // 尝试加载对应的JSON文件（兼容小写与历史大小写）
                         File jsonFile = userConfigDir.resolve(buildingId + ".json").toFile();
+                        if (!jsonFile.exists()) {
+                            jsonFile = userConfigDir.resolve(buildingId.toLowerCase(Locale.ROOT) + ".json").toFile();
+                        }
                         if (jsonFile.exists()) {
                             loadJsonConfigFromDisk(config, jsonFile);
                         }

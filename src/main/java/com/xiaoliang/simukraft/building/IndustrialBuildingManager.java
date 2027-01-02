@@ -78,8 +78,11 @@ public class IndustrialBuildingManager {
                     if (config != null) {
                         config.setBuildingId(buildingId);
                         
-                        // 尝试加载对应的JSON文件
+                        // 尝试加载对应的JSON文件（兼容小写与历史大小写）
                         File jsonFile = userConfigDir.resolve(buildingId + ".json").toFile();
+                        if (!jsonFile.exists()) {
+                            jsonFile = userConfigDir.resolve(buildingId.toLowerCase(Locale.ROOT) + ".json").toFile();
+                        }
                         if (jsonFile.exists()) {
                             loadJsonConfigFromDisk(config, jsonFile);
                         }

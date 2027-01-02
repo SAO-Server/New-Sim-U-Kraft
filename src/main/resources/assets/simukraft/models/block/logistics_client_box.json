@@ -1,50 +1,151 @@
 {
-	"format_version": "1.9.0",
-	"credit": "Made with Blockbench",
-	"texture_size": [64, 64],
-	"textures": {
-		"0": "simukraft:block/logistics_client_box",
-		"particle": "simukraft:block/logistics_client_box"
-	},
-	"elements": [
-		{
-			"from": [0, 0, 0],
-			"to": [16, 16, 16],
-			"faces": {
-				"north": {"uv": [0, 0, 4, 4], "texture": "#0"},
-				"east": {"uv": [0, 4, 4, 8], "texture": "#0"},
-				"south": {"uv": [4, 0, 8, 4], "texture": "#0"},
-				"west": {"uv": [4, 4, 8, 8], "texture": "#0"},
-				"up": {"uv": [4, 12, 0, 8], "texture": "#0"},
-				"down": {"uv": [12, 0, 8, 4], "texture": "#0"}
-			}
-		}
-	],
-	"display": {
-		"thirdperson_righthand": {
-			"scale": [0.3, 0.3, 0.3]
-		},
-		"thirdperson_lefthand": {
-			"scale": [0.3, 0.3, 0.3]
-		},
-		"firstperson_righthand": {
-			"rotation": [0, 90, 0],
-			"scale": [0.3, 0.3, 0.3]
-		},
-		"firstperson_lefthand": {
-			"rotation": [0, 90, 0],
-			"scale": [0.3, 0.3, 0.3]
-		},
-		"ground": {
-			"translation": [0, 2.25, 0],
-			"scale": [0.3, 0.3, 0.3]
-		},
-		"gui": {
-			"rotation": [30, 45, 0],
-			"scale": [0.625, 0.625, 0.625]
-		},
-		"fixed": {
-			"scale": [0.625, 0.625, 0.625]
-		}
-	}
+  "parent": "minecraft:block/block",
+  "textures": {
+    "chassis": "simukraft:block/logistics_client_side",
+    "front": "simukraft:block/logistics_client_box",
+    "screen": "simukraft:block/logistics_client_screen",
+    "top": "simukraft:block/logistics_client_top",
+    "ports": "simukraft:block/logistics_client_ports",
+    "bottom": "simukraft:block/control_box_bottom",
+    "particle": "simukraft:block/logistics_client_box"
+  },
+  "elements": [
+    {
+      "name": "base_plinth",
+      "from": [0, 0, 0],
+      "to": [16, 2, 16],
+      "faces": {
+        "north": {"uv": [0, 11, 16, 16], "texture": "#ports", "cullface": "north"},
+        "east": {"uv": [0, 11, 16, 16], "texture": "#ports", "cullface": "east"},
+        "south": {"uv": [0, 11, 16, 16], "texture": "#ports", "cullface": "south"},
+        "west": {"uv": [0, 11, 16, 16], "texture": "#ports", "cullface": "west"},
+        "up": {"uv": [0, 11, 16, 16], "texture": "#ports"},
+        "down": {"uv": [0, 0, 16, 16], "texture": "#bottom", "cullface": "down"}
+      }
+    },
+    {
+      "name": "pedestal_collar",
+      "from": [1.5, 2, 1.5],
+      "to": [14.5, 3, 14.5],
+      "faces": {
+        "north": {"uv": [1, 12, 15, 14], "texture": "#ports"},
+        "east": {"uv": [1, 12, 15, 14], "texture": "#ports"},
+        "south": {"uv": [1, 12, 15, 14], "texture": "#ports"},
+        "west": {"uv": [1, 12, 15, 14], "texture": "#ports"},
+        "up": {"uv": [1, 12, 15, 15], "texture": "#ports"}
+      }
+    },
+    {
+      "name": "main_chassis",
+      "from": [1.5, 3, 2.5],
+      "to": [14.5, 11, 14.5],
+      "faces": {
+        "north": {"uv": [0, 0, 16, 16], "texture": "#front"},
+        "east": {"uv": [0, 0, 16, 16], "texture": "#chassis"},
+        "south": {"uv": [0, 0, 16, 16], "texture": "#chassis"},
+        "west": {"uv": [0, 0, 16, 16], "texture": "#chassis"},
+        "up": {"uv": [0, 0, 16, 16], "texture": "#top"},
+        "down": {"uv": [1, 1, 15, 15], "texture": "#bottom"}
+      }
+    },
+    {
+      "name": "upper_cowling",
+      "from": [1.5, 11, 4.5],
+      "to": [14.5, 14.5, 14.5],
+      "faces": {
+        "north": {"uv": [0, 11, 16, 16], "texture": "#ports"},
+        "east": {"uv": [0, 0, 16, 6], "texture": "#chassis"},
+        "south": {"uv": [0, 0, 16, 6], "texture": "#chassis"},
+        "west": {"uv": [0, 0, 16, 6], "texture": "#chassis"},
+        "up": {"uv": [0, 0, 16, 16], "texture": "#top"},
+        "down": {"uv": [0, 11, 16, 16], "texture": "#ports"}
+      }
+    },
+    {
+      "name": "status_led_bar",
+      "from": [2.5, 14.5, 5],
+      "to": [13.5, 15.8, 6.8],
+      "faces": {
+        "north": {"uv": [0, 8, 16, 11], "texture": "#ports"},
+        "east": {"uv": [0, 12, 4, 15], "texture": "#ports"},
+        "south": {"uv": [0, 8, 16, 11], "texture": "#ports"},
+        "west": {"uv": [0, 12, 4, 15], "texture": "#ports"},
+        "up": {"uv": [0, 12, 16, 15], "texture": "#ports"}
+      }
+    },
+    {
+      "name": "angled_display_screen",
+      "from": [2, 8.6, 1.8],
+      "to": [14, 14, 3.6],
+      "rotation": {"origin": [8, 11.3, 3.4], "axis": "x", "angle": 22.5},
+      "faces": {
+        "north": {"uv": [0, 0, 16, 16], "texture": "#screen"},
+        "east": {"uv": [0, 11, 4, 16], "texture": "#ports"},
+        "south": {"uv": [0, 11, 16, 16], "texture": "#ports"},
+        "west": {"uv": [0, 11, 4, 16], "texture": "#ports"},
+        "up": {"uv": [0, 11, 16, 14], "texture": "#ports"},
+        "down": {"uv": [0, 11, 16, 14], "texture": "#ports"}
+      }
+    },
+    {
+      "name": "scanner_keypad_deck",
+      "from": [2, 5.4, 1],
+      "to": [14, 7.8, 2.8],
+      "faces": {
+        "north": {"uv": [1, 2, 15, 11], "texture": "#front"},
+        "east": {"uv": [0, 11, 4, 15], "texture": "#ports"},
+        "west": {"uv": [0, 11, 4, 15], "texture": "#ports"},
+        "up": {"uv": [1, 5, 15, 11], "texture": "#front"},
+        "down": {"uv": [0, 11, 16, 14], "texture": "#ports"}
+      }
+    },
+    {
+      "name": "parcel_chute_rim",
+      "from": [2.5, 3, 1.7],
+      "to": [13.5, 5.4, 2.6],
+      "faces": {
+        "north": {"uv": [1, 11, 15, 15], "texture": "#front"},
+        "east": {"uv": [0, 11, 3, 15], "texture": "#ports"},
+        "west": {"uv": [0, 11, 3, 15], "texture": "#ports"},
+        "up": {"uv": [0, 11, 16, 13], "texture": "#ports"},
+        "down": {"uv": [0, 11, 16, 13], "texture": "#ports"}
+      }
+    },
+    {
+      "name": "left_cable_ports",
+      "from": [0.5, 3.8, 5.5],
+      "to": [1.5, 8.8, 12.5],
+      "faces": {
+        "north": {"uv": [0, 11, 3, 16], "texture": "#ports"},
+        "south": {"uv": [0, 11, 3, 16], "texture": "#ports"},
+        "west": {"uv": [0, 0, 16, 8], "texture": "#ports"},
+        "up": {"uv": [0, 11, 16, 13], "texture": "#ports"},
+        "down": {"uv": [0, 11, 16, 13], "texture": "#ports"}
+      }
+    },
+    {
+      "name": "right_cable_ports",
+      "from": [14.5, 3.8, 5.5],
+      "to": [15.5, 8.8, 12.5],
+      "faces": {
+        "north": {"uv": [0, 11, 3, 16], "texture": "#ports"},
+        "east": {"uv": [0, 0, 16, 8], "texture": "#ports"},
+        "south": {"uv": [0, 11, 3, 16], "texture": "#ports"},
+        "up": {"uv": [0, 11, 16, 13], "texture": "#ports"},
+        "down": {"uv": [0, 11, 16, 13], "texture": "#ports"}
+      }
+    },
+    {
+      "name": "rear_junction_box",
+      "from": [4, 4, 14.5],
+      "to": [12, 10, 15.5],
+      "faces": {
+        "east": {"uv": [0, 11, 3, 16], "texture": "#ports"},
+        "south": {"uv": [0, 0, 16, 8], "texture": "#ports"},
+        "west": {"uv": [0, 11, 3, 16], "texture": "#ports"},
+        "up": {"uv": [0, 11, 16, 13], "texture": "#ports"},
+        "down": {"uv": [0, 11, 16, 13], "texture": "#ports"}
+      }
+    }
+  ]
 }

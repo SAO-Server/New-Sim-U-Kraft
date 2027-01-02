@@ -41,7 +41,8 @@ public final class MedicalBuildingManager {
 
     @Nullable
     static MedicalBuildingConfig getBaseConfig(String buildingFileName) {
-        return CACHE.computeIfAbsent(buildingFileName, MedicalBuildingManager::loadConfigInternal);
+        String cacheKey = buildingFileName.toLowerCase(Locale.ROOT);
+        return CACHE.computeIfAbsent(cacheKey, ignored -> loadConfigInternal(buildingFileName));
     }
 
     static void setDatapackConfigs(Map<String, MedicalBuildingConfig> configs) {
@@ -77,7 +78,11 @@ public final class MedicalBuildingManager {
 
     @Nullable
     private static MedicalBuildingConfig readFromUserFile(String buildingFileName, String category) {
-        File skFile = new File("simukraftbuilding/" + category + "/" + buildingFileName + ".sk");
+        String lowerName = buildingFileName.toLowerCase(Locale.ROOT);
+        File skFile = new File("simukraftbuilding/" + category + "/" + lowerName + ".sk");
+        if (!skFile.exists() && !lowerName.equals(buildingFileName)) {
+            skFile = new File("simukraftbuilding/" + category + "/" + buildingFileName + ".sk");
+        }
         if (!skFile.exists()) {
             return null;
         }
@@ -93,14 +98,20 @@ public final class MedicalBuildingManager {
 
     @Nullable
     private static MedicalBuildingConfig readFromResource(String buildingFileName, String category) {
-        String resourcePath = "assets/simukraft/building/" + category + "/" + buildingFileName + ".sk";
-        try (InputStream stream = MedicalBuildingManager.class.getClassLoader().getResourceAsStream(resourcePath)) {
-            if (stream == null) {
-                return null;
-            }
-            try (BufferedReader reader = new BufferedReader(new InputStreamReader(stream, StandardCharsets.UTF_8))) {
-                return parse(reader, buildingFileName);
-            }
+        String lowerName = buildingFileName.toLowerCase(Locale.ROOT);
+        String resourcePath = "assets/simukraft/building/" + category + "/" + lowerName + ".sk";
+        ClassLoader classLoader = MedicalBuildingManager.class.getClassLoader();
+        InputStream stream = classLoader.getResourceAsStream(resourcePath);
+        if (stream == null && !lowerName.equals(buildingFileName)) {
+            resourcePath = "assets/simukraft/building/" + category + "/" + buildingFileName + ".sk";
+            stream = classLoader.getResourceAsStream(resourcePath);
+        }
+        if (stream == null) {
+            return null;
+        }
+        try (InputStream managedStream = stream;
+             BufferedReader reader = new BufferedReader(new InputStreamReader(managedStream, StandardCharsets.UTF_8))) {
+            return parse(reader, buildingFileName);
         } catch (Exception e) {
             LOGGER.warn("[MedicalBuildingManager] 读取资源医疗建筑配置失败: {}", resourcePath, e);
             return null;
