@@ -1,6 +1,3 @@
 {
-  "parent": "block/cube_all",
-  "textures": {
-    "all": "simukraft:block/residential_control_box"
-  }
+  "parent": "simukraft:block/residential_control_box"
 }

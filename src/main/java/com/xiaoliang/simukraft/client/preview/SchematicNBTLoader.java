@@ -39,20 +39,72 @@ public class SchematicNBTLoader {
     }
 
     public static SchematicData loadSchematicData(String filePath) {
-        File file = new File(filePath);
-        if (!file.exists()) {
-            Simukraft.LOGGER.error(Component.translatable("message.preview.nbt_loader.file_not_found", filePath).getString());
-            return SchematicData.EMPTY;
+        File file = resolveSchematicFile(filePath);
+        if (file != null && file.exists()) {
+            try (FileInputStream fis = new FileInputStream(file)) {
+                CompoundTag nbtData = NbtIo.readCompressed(fis);
+                Simukraft.LOGGER.info(Component.translatable("message.preview.nbt_loader.loading_file", file.getPath()).getString());
+                return parseStructureData(nbtData);
+            } catch (IOException e) {
+                Simukraft.LOGGER.error(Component.translatable("message.preview.nbt_loader.load_failed", e.getMessage()).getString());
+                return SchematicData.EMPTY;
+            }
         }
 
-        try (FileInputStream fis = new FileInputStream(file)) {
-            CompoundTag nbtData = NbtIo.readCompressed(fis);
-            Simukraft.LOGGER.info(Component.translatable("message.preview.nbt_loader.loading_file", filePath).getString());
-            return parseStructureData(nbtData);
+        try (InputStream resourceStream = openBundledSchematicStream(filePath)) {
+            if (resourceStream != null) {
+                return loadSchematicDataFromStream(resourceStream);
+            }
         } catch (IOException e) {
             Simukraft.LOGGER.error(Component.translatable("message.preview.nbt_loader.load_failed", e.getMessage()).getString());
             return SchematicData.EMPTY;
         }
+
+        Simukraft.LOGGER.error(Component.translatable("message.preview.nbt_loader.file_not_found", filePath).getString());
+        return SchematicData.EMPTY;
+    }
+
+    @Nullable
+    private static File resolveSchematicFile(@Nullable String filePath) {
+        if (filePath == null || filePath.isBlank()) {
+            return null;
+        }
+        File exact = new File(filePath);
+        if (exact.exists()) {
+            return exact;
+        }
+        String name = exact.getName();
+        String lowerName = name.toLowerCase(java.util.Locale.ROOT);
+        if (!name.equals(lowerName)) {
+            File lower = exact.getParentFile() != null
+                    ? new File(exact.getParentFile(), lowerName)
+                    : new File(lowerName);
+            if (lower.exists()) {
+                return lower;
+            }
+        }
+        return exact;
+    }
+
+    @Nullable
+    private static InputStream openBundledSchematicStream(@Nullable String filePath) {
+        if (filePath == null || filePath.isBlank()) {
+            return null;
+        }
+        String normalized = filePath.replace('\\', '/');
+        String prefix = "simukraftbuilding/";
+        int idx = normalized.indexOf(prefix);
+        if (idx < 0) {
+            return null;
+        }
+        String relative = normalized.substring(idx + prefix.length());
+        String lowerRelative = relative.toLowerCase(java.util.Locale.ROOT);
+        ClassLoader cl = SchematicNBTLoader.class.getClassLoader();
+        InputStream stream = cl.getResourceAsStream("assets/simukraft/building/" + lowerRelative);
+        if (stream != null || lowerRelative.equals(relative)) {
+            return stream;
+        }
+        return cl.getResourceAsStream("assets/simukraft/building/" + relative);
     }
 
     public static List<SchematicBlock> loadSchematicBlocksFromStream(InputStream inputStream) {

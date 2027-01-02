@@ -17,7 +17,9 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -162,21 +164,32 @@ public class BuildingDataManager {
                     AtomicInteger parsedCount = new AtomicInteger(0);
                     AtomicInteger addedCount = new AtomicInteger(0);
 
-                    Files.walk(targetPath, 1)
-                        .filter(Files::isRegularFile)
-                        .filter(path -> path.toString().endsWith(".sk"))
-                        .forEach(skFilePath -> {
-                            parsedCount.incrementAndGet();
-                            try {
-                                BuildingInfo info = parseBuildingFile(skFilePath, category);
-                                if (info != null) {
-                                    buildings.add(info);
-                                    addedCount.incrementAndGet();
+                    Map<String, Path> uniqueSkFiles = new LinkedHashMap<>();
+                    try (Stream<Path> walk = Files.walk(targetPath, 1)) {
+                        walk.filter(Files::isRegularFile)
+                            .filter(path -> path.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".sk"))
+                            .sorted()
+                            .forEach(skFilePath -> {
+                                String fn = skFilePath.getFileName().toString();
+                                String lowerKey = fn.toLowerCase(Locale.ROOT);
+                                if (!uniqueSkFiles.containsKey(lowerKey) || fn.equals(lowerKey)) {
+                                    uniqueSkFiles.put(lowerKey, skFilePath);
                                 }
-                            } catch (Exception e) {
-                                LOGGER.error("[BuildingDataManager] 解析文件 {} 失败: {}", skFilePath, e.getMessage());
+                            });
+                    }
+
+                    for (Path skFilePath : uniqueSkFiles.values()) {
+                        parsedCount.incrementAndGet();
+                        try {
+                            BuildingInfo info = parseBuildingFile(skFilePath, category);
+                            if (info != null) {
+                                buildings.add(info);
+                                addedCount.incrementAndGet();
                             }
-                        });
+                        } catch (Exception e) {
+                            LOGGER.error("[BuildingDataManager] 解析文件 {} 失败: {}", skFilePath, e.getMessage());
+                        }
+                    }
 
                     LOGGER.info("[BuildingDataManager] 加载类别 {}: 处理 {} 个文件，成功 {} 个建筑", category, parsedCount.get(), addedCount.get());
                 }
@@ -413,7 +426,10 @@ public class BuildingDataManager {
     }
     
     public static BuildingInfo getBuildingInfo(String category, String fileName) {
-        String cacheKey = category + "/" + fileName;
+        if (fileName == null) {
+            return null;
+        }
+        String cacheKey = category + "/" + fileName.toLowerCase(Locale.ROOT);
         if (cacheInitialized) {
             BuildingInfo cached = BUILDING_FILE_CACHE.get(cacheKey);
             if (cached != null) {
@@ -422,11 +438,19 @@ public class BuildingDataManager {
         }
 
         List<BuildingInfo> buildings = getBuildingsByCategory(category);
+        BuildingInfo caseInsensitiveMatch = null;
         for (BuildingInfo building : buildings) {
             if (building.getFileName().equals(fileName)) {
                 BUILDING_FILE_CACHE.put(cacheKey, building);
                 return building;
             }
+            if (caseInsensitiveMatch == null && building.getFileName().equalsIgnoreCase(fileName)) {
+                caseInsensitiveMatch = building;
+            }
+        }
+        if (caseInsensitiveMatch != null) {
+            BUILDING_FILE_CACHE.put(cacheKey, caseInsensitiveMatch);
+            return caseInsensitiveMatch;
         }
         return null;
     }
@@ -611,19 +635,34 @@ public class BuildingDataManager {
 
     @Nullable
     public static Path findBuildingNbtPath(String buildingName, String category) {
-        String fileName = buildingName + ".nbt";
+        if (buildingName == null || buildingName.isBlank()) {
+            return null;
+        }
+        String lowerFileName = buildingName.toLowerCase(Locale.ROOT) + ".nbt";
+        String exactFileName = buildingName + ".nbt";
 
         try {
+            Path categoryDir;
             if (SIMUKRAFT_BUILDING_FOLDER.startsWith("/") || SIMUKRAFT_BUILDING_FOLDER.matches("[A-Za-z]:.*")) {
-                Path nbtPath = Paths.get(SIMUKRAFT_BUILDING_FOLDER, category, fileName);
-                return Files.exists(nbtPath) ? nbtPath : null;
+                categoryDir = Paths.get(SIMUKRAFT_BUILDING_FOLDER, category);
+            } else {
+                Path rootPath = Paths.get("").toAbsolutePath();
+                categoryDir = rootPath.resolve(SIMUKRAFT_BUILDING_FOLDER).resolve(category);
             }
 
-            Path rootPath = Paths.get("").toAbsolutePath();
-            Path nbtPath = rootPath.resolve(SIMUKRAFT_BUILDING_FOLDER).resolve(category).resolve(fileName);
-            return Files.exists(nbtPath) ? nbtPath : null;
+            Path lowerPath = categoryDir.resolve(lowerFileName);
+            if (Files.exists(lowerPath)) {
+                return lowerPath;
+            }
+            if (!lowerFileName.equals(exactFileName)) {
+                Path exactPath = categoryDir.resolve(exactFileName);
+                if (Files.exists(exactPath)) {
+                    return exactPath;
+                }
+            }
+            return null;
         } catch (Exception e) {
-            LOGGER.error("[BuildingDataManager] 定位建筑NBT路径失败: {}/{} -> {}", category, fileName, e.getMessage());
+            LOGGER.error("[BuildingDataManager] 定位建筑NBT路径失败: {}/{} -> {}", category, lowerFileName, e.getMessage());
             return null;
         }
     }
@@ -644,35 +683,36 @@ public class BuildingDataManager {
     }
 
     public static CompoundTag loadBuildingData(String buildingName, String category) {
+        if (buildingName == null || buildingName.isBlank()) {
+            return null;
+        }
         try {
-            // 构建NBT文件路径
-            String fileName = buildingName + ".nbt";
-            Path nbtPath;
-            
-            if (SIMUKRAFT_BUILDING_FOLDER.startsWith("/") || SIMUKRAFT_BUILDING_FOLDER.matches("[A-Za-z]:.*")) {
-                // 绝对路径，直接使用
-                nbtPath = Paths.get(SIMUKRAFT_BUILDING_FOLDER, category, fileName);
-            } else {
-                // 相对路径，与当前工作目录结合
-                Path rootPath = Paths.get("").toAbsolutePath();
-                nbtPath = rootPath.resolve(SIMUKRAFT_BUILDING_FOLDER).resolve(category).resolve(fileName);
+            Path nbtPath = findBuildingNbtPath(buildingName, category);
+            if (nbtPath != null && Files.exists(nbtPath)) {
+                try (java.io.InputStream fileIn = Files.newInputStream(nbtPath)) {
+                    return net.minecraft.nbt.NbtIo.readCompressed(java.util.Objects.requireNonNull(fileIn));
+                }
             }
-            
-            if (!Files.exists(nbtPath)) {
-                // 尝试从类路径加载作为后备
-                java.io.InputStream inputStream = BuildingDataManager.class.getClassLoader()
-                    .getResourceAsStream(BUILDING_ROOT_PATH + "/" + category + "/" + fileName);
-                
+
+            // 尝试从类路径加载作为后备（优先规范小写 ResourceLocation 路径，兼容历史混合大小写）
+            ClassLoader classLoader = BuildingDataManager.class.getClassLoader();
+            String lowerFileName = buildingName.toLowerCase(Locale.ROOT) + ".nbt";
+            String exactFileName = buildingName + ".nbt";
+            try (java.io.InputStream inputStream = classLoader.getResourceAsStream(BUILDING_ROOT_PATH + "/" + category + "/" + lowerFileName)) {
                 if (inputStream != null) {
                     return net.minecraft.nbt.NbtIo.readCompressed(inputStream);
                 }
-                
-                LOGGER.error("建筑NBT文件不存在: {}", nbtPath.toAbsolutePath());
-                return null;
             }
-            
-            return net.minecraft.nbt.NbtIo.readCompressed(java.util.Objects.requireNonNull(Files.newInputStream(nbtPath)));
-            
+            if (!lowerFileName.equals(exactFileName)) {
+                try (java.io.InputStream exactStream = classLoader.getResourceAsStream(BUILDING_ROOT_PATH + "/" + category + "/" + exactFileName)) {
+                    if (exactStream != null) {
+                        return net.minecraft.nbt.NbtIo.readCompressed(exactStream);
+                    }
+                }
+            }
+
+            LOGGER.error("建筑NBT文件不存在: {}/{}", category, lowerFileName);
+            return null;
         } catch (Exception e) {
             LOGGER.error("加载建筑NBT文件失败: {}", e.getMessage());
             return null;

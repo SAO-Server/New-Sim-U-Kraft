@@ -59,6 +59,34 @@ public class ControlBoxDataManager {
     }
     
     /**
+     * 解析用户目录中的建筑 sk 文件，优先匹配规范小写文件名，兼容历史混合大小写文件。
+     */
+    private static File resolveUserBuildingSkFile(String category, String buildingFileName) {
+        String lowerName = buildingFileName.toLowerCase(Locale.ROOT);
+        File lowerFile = new File(String.format("simukraftbuilding/%s/%s.sk", category, lowerName));
+        if (lowerFile.exists() || lowerName.equals(buildingFileName)) {
+            return lowerFile;
+        }
+        File exactFile = new File(String.format("simukraftbuilding/%s/%s.sk", category, buildingFileName));
+        return exactFile.exists() ? exactFile : lowerFile;
+    }
+
+    /**
+     * 打开 JAR 资源中的建筑 sk 文件流，优先匹配规范小写 ResourceLocation 路径，兼容混合大小写回退。
+     */
+    private static InputStream openBuildingSkResourceStream(String category, String buildingFileName) {
+        ClassLoader classLoader = ControlBoxDataManager.class.getClassLoader();
+        String lowerName = buildingFileName.toLowerCase(Locale.ROOT);
+        String lowerPath = String.format("assets/simukraft/building/%s/%s.sk", category, lowerName);
+        InputStream stream = classLoader.getResourceAsStream(lowerPath);
+        if (stream != null || lowerName.equals(buildingFileName)) {
+            return stream;
+        }
+        String exactPath = String.format("assets/simukraft/building/%s/%s.sk", category, buildingFileName);
+        return classLoader.getResourceAsStream(exactPath);
+    }
+
+    /**
      * 从建筑的sk文件中读取建筑名称
      * 优先从 simukraftbuilding 文件夹读取，如果不存在则从 JAR 资源读取
      * @param buildingFileName 建筑文件名（如 "u1"）
@@ -72,8 +100,7 @@ public class ControlBoxDataManager {
         
         // 首先尝试从 simukraftbuilding 文件夹读取（用户导入的文件）
         try {
-            String userFilePath = String.format("simukraftbuilding/%s/%s.sk", category, buildingFileName.toLowerCase());
-            File userFile = new File(userFilePath);
+            File userFile = resolveUserBuildingSkFile(category, buildingFileName);
             if (userFile.exists()) {
                 try (BufferedReader reader = new BufferedReader(new InputStreamReader(new FileInputStream(userFile), Charset.forName("UTF-8")))) {
                     String line;
@@ -94,24 +121,25 @@ public class ControlBoxDataManager {
         // 如果用户文件不存在或读取失败，尝试从 JAR 资源读取
         try {
             // 构建sk文件路径: assets/simukraft/building/{category}/{filename}.sk
-            String resourcePath = String.format("assets/simukraft/building/%s/%s.sk", category, buildingFileName.toLowerCase());
+            String resourcePath = String.format("assets/simukraft/building/%s/%s.sk", category, buildingFileName.toLowerCase(Locale.ROOT));
             
             // 使用ClassLoader读取资源文件
-            InputStream is = ControlBoxDataManager.class.getClassLoader().getResourceAsStream(resourcePath);
-            if (is == null) {
-                LOGGER.error("[ControlBoxDataManager] 找不到sk文件: {}", resourcePath);
-                return buildingFileName;
-            }
-            
-            // 读取文件内容，查找name字段
-            try (BufferedReader reader = new BufferedReader(new InputStreamReader(is))) {
-                String line;
-                while ((line = reader.readLine()) != null) {
-                    line = line.trim();
-                    if (line.startsWith("name:")) {
-                        String name = line.substring(5).trim();
-                        LOGGER.debug("[ControlBoxDataManager] 从资源sk文件读取建筑名称: {} -> {}", buildingFileName, name);
-                        return name;
+            try (InputStream is = openBuildingSkResourceStream(category, buildingFileName)) {
+                if (is == null) {
+                    LOGGER.error("[ControlBoxDataManager] 找不到sk文件: {}", resourcePath);
+                    return buildingFileName;
+                }
+
+                // 读取文件内容，查找name字段
+                try (BufferedReader reader = new BufferedReader(new InputStreamReader(is, Charset.forName("UTF-8")))) {
+                    String line;
+                    while ((line = reader.readLine()) != null) {
+                        line = line.trim();
+                        if (line.startsWith("name:")) {
+                            String name = line.substring(5).trim();
+                            LOGGER.debug("[ControlBoxDataManager] 从资源sk文件读取建筑名称: {} -> {}", buildingFileName, name);
+                            return name;
+                        }
                     }
                 }
             }
@@ -175,8 +203,7 @@ public class ControlBoxDataManager {
         }
 
         try {
-            String userFilePath = String.format("simukraftbuilding/%s/%s.sk", category, buildingFileName.toLowerCase());
-            File userFile = new File(userFilePath);
+            File userFile = resolveUserBuildingSkFile(category, buildingFileName);
             if (userFile.exists()) {
                 String value = readFieldFromSkFile(userFile, fieldPrefix);
                 if (value != null) {
@@ -187,9 +214,7 @@ public class ControlBoxDataManager {
             LOGGER.debug("[ControlBoxDataManager] 从用户sk文件读取字段失败: {}, {}, {}", buildingFileName, fieldPrefix, e.getMessage());
         }
 
-        try {
-            String resourcePath = String.format("assets/simukraft/building/%s/%s.sk", category, buildingFileName.toLowerCase());
-            InputStream is = ControlBoxDataManager.class.getClassLoader().getResourceAsStream(resourcePath);
+        try (InputStream is = openBuildingSkResourceStream(category, buildingFileName)) {
             if (is == null) {
                 return null;
             }
@@ -235,9 +260,8 @@ public class ControlBoxDataManager {
         
         // 首先尝试从 simukraftbuilding 文件夹读取（用户导入的文件）
         try {
-            String userFilePath = String.format("simukraftbuilding/%s/%s.sk", category, buildingFileName.toLowerCase());
-            File userFile = new File(userFilePath);
-            LOGGER.debug("[ControlBoxDataManager] 尝试读取用户文件: {}, 存在: {}", userFilePath, userFile.exists());
+            File userFile = resolveUserBuildingSkFile(category, buildingFileName);
+            LOGGER.debug("[ControlBoxDataManager] 尝试读取用户文件: {}, 存在: {}", userFile.getPath(), userFile.exists());
             
             if (userFile.exists()) {
                 try (BufferedReader reader = new BufferedReader(new InputStreamReader(new FileInputStream(userFile), Charset.forName("UTF-8")))) {
@@ -266,15 +290,15 @@ public class ControlBoxDataManager {
         // 如果用户文件不存在或读取失败，尝试从 JAR 资源读取
         try {
             // 构建sk文件路径: assets/simukraft/building/{category}/{filename}.sk
-            String resourcePath = String.format("assets/simukraft/building/%s/%s.sk", category, buildingFileName.toLowerCase());
+            String resourcePath = String.format("assets/simukraft/building/%s/%s.sk", category, buildingFileName.toLowerCase(Locale.ROOT));
             LOGGER.debug("[ControlBoxDataManager] 尝试读取资源文件: {}", resourcePath);
             
             // 使用ClassLoader读取资源文件
-            InputStream is = ControlBoxDataManager.class.getClassLoader().getResourceAsStream(resourcePath);
-            if (is == null) {
-                LOGGER.error("[ControlBoxDataManager] 找不到sk文件: {}，将尝试BuildingDataManager", resourcePath);
-            } else {
-                LOGGER.debug("[ControlBoxDataManager] 成功打开资源文件: {}", resourcePath);
+            try (InputStream is = openBuildingSkResourceStream(category, buildingFileName)) {
+                if (is == null) {
+                    LOGGER.error("[ControlBoxDataManager] 找不到sk文件: {}，将尝试BuildingDataManager", resourcePath);
+                } else {
+                    LOGGER.debug("[ControlBoxDataManager] 成功打开资源文件: {}", resourcePath);
                 
                 // 读取文件内容，查找amount字段
                 try (BufferedReader reader = new BufferedReader(new InputStreamReader(is, Charset.forName("UTF-8")))) {
@@ -301,6 +325,7 @@ public class ControlBoxDataManager {
                     }
                     LOGGER.debug("[ControlBoxDataManager] 未找到amount字段，尝试从BuildingDataManager读取");
                 }
+            }
             }
         } catch (Exception e) {
             LOGGER.error("[ControlBoxDataManager] 读取资源租金失败: {}, {}", buildingFileName, e.getMessage());

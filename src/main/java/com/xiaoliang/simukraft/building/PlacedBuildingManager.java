@@ -113,21 +113,25 @@ public class PlacedBuildingManager {
             }
 
             // simukraft: 加载NBT文件（支持文件路径和资源路径）（menglannnn: 优先从文件加载，失败则从资源加载）
-            List<SchematicBlock> schematicBlocks;
-            File nbtFile = new File(nbtFilePath);
+            List<SchematicBlock> schematicBlocks = SchematicNBTLoader.loadSchematicBlocks(nbtFilePath);
 
-            if (nbtFile.exists()) {
-                // 从文件加载
-                schematicBlocks = SchematicNBTLoader.loadSchematicBlocks(nbtFilePath);
-            } else {
-                // 从资源文件加载，使用正确的文件名
-                String resourcePath = "assets/simukraft/building/" + category + "/" + actualFileName + ".nbt";
-                java.io.InputStream is = SchematicNBTLoader.class.getClassLoader().getResourceAsStream(resourcePath);
+            if (schematicBlocks.isEmpty()) {
+                // 从资源文件加载，优先使用规范小写文件名，兼容混合大小写
+                String lowerFileName = actualFileName.toLowerCase(Locale.ROOT);
+                String resourcePath = "assets/simukraft/building/" + category + "/" + lowerFileName + ".nbt";
+                ClassLoader classLoader = SchematicNBTLoader.class.getClassLoader();
+                java.io.InputStream is = classLoader.getResourceAsStream(resourcePath);
+                if (is == null && !lowerFileName.equals(actualFileName)) {
+                    resourcePath = "assets/simukraft/building/" + category + "/" + actualFileName + ".nbt";
+                    is = classLoader.getResourceAsStream(resourcePath);
+                }
                 if (is == null) {
                     LOGGER.error("[PlacedBuildingManager] 找不到建筑NBT资源: {}", resourcePath);
                     return null;
                 }
-                schematicBlocks = SchematicNBTLoader.loadSchematicBlocksFromStream(is);
+                try (java.io.InputStream managedStream = is) {
+                    schematicBlocks = SchematicNBTLoader.loadSchematicBlocksFromStream(managedStream);
+                }
             }
 
             if (schematicBlocks.isEmpty()) {

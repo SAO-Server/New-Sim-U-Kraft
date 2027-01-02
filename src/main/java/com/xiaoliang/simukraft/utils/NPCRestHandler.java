@@ -1404,18 +1404,31 @@ public class NPCRestHandler {
     }
 
     private static java.util.List<SchematicNBTLoader.SchematicBlock> loadResidentialSchematicBlocks(String buildingFileName) {
-        String nbtFilePath = "simukraftbuilding/residential/" + buildingFileName + ".nbt";
-        java.io.File nbtFile = new java.io.File(nbtFilePath);
+        if (buildingFileName == null || buildingFileName.isBlank()) {
+            return null;
+        }
+        String lowerName = buildingFileName.toLowerCase(java.util.Locale.ROOT);
+        java.io.File nbtFile = new java.io.File("simukraftbuilding/residential/" + lowerName + ".nbt");
+        if (!nbtFile.exists() && !lowerName.equals(buildingFileName)) {
+            nbtFile = new java.io.File("simukraftbuilding/residential/" + buildingFileName + ".nbt");
+        }
         if (nbtFile.exists()) {
-            return SchematicNBTLoader.loadSchematicBlocks(nbtFilePath);
+            return SchematicNBTLoader.loadSchematicBlocks(nbtFile.getPath());
         }
 
-        String resourcePath = "assets/simukraft/building/residential/" + buildingFileName + ".nbt";
-        java.io.InputStream is = SchematicNBTLoader.class.getClassLoader().getResourceAsStream(resourcePath);
+        ClassLoader classLoader = SchematicNBTLoader.class.getClassLoader();
+        java.io.InputStream is = classLoader.getResourceAsStream("assets/simukraft/building/residential/" + lowerName + ".nbt");
+        if (is == null && !lowerName.equals(buildingFileName)) {
+            is = classLoader.getResourceAsStream("assets/simukraft/building/residential/" + buildingFileName + ".nbt");
+        }
         if (is == null) {
             return null;
         }
-        return SchematicNBTLoader.loadSchematicBlocksFromStream(is);
+        try (java.io.InputStream managedStream = is) {
+            return SchematicNBTLoader.loadSchematicBlocksFromStream(managedStream);
+        } catch (java.io.IOException e) {
+            return null;
+        }
     }
 
     private static void markArrivedHome(CustomEntity npc, RestData restData) {
@@ -2136,25 +2149,11 @@ public class NPCRestHandler {
                 return null;
             }
 
-            // 从建筑NBT文件读取方块列表
-            String nbtFilePath = "simukraftbuilding/residential/" + controlBoxData.buildingFileName + ".nbt";
-            java.io.File nbtFile = new java.io.File(nbtFilePath);
+            // 从建筑NBT文件读取方块列表（优先规范小写路径，兼容历史混合大小写）
+            java.util.List<com.xiaoliang.simukraft.client.preview.SchematicNBTLoader.SchematicBlock> blocks =
+                loadResidentialSchematicBlocks(controlBoxData.buildingFileName);
 
-            java.util.List<com.xiaoliang.simukraft.client.preview.SchematicNBTLoader.SchematicBlock> blocks;
-            if (nbtFile.exists()) {
-                blocks = com.xiaoliang.simukraft.client.preview.SchematicNBTLoader.loadSchematicBlocks(nbtFilePath);
-            } else {
-                // 尝试从资源文件读取
-                String resourcePath = "assets/simukraft/building/residential/" + controlBoxData.buildingFileName + ".nbt";
-                java.io.InputStream is = SchematicNBTLoader.class.getClassLoader().getResourceAsStream(resourcePath);
-                if (is == null) {
-                    //    LOGGER.debug("[NPCRestHandler] 找不到建筑NBT文件: {}", controlBoxData.buildingFileName);
-                    return null;
-                }
-                blocks = com.xiaoliang.simukraft.client.preview.SchematicNBTLoader.loadSchematicBlocksFromStream(is);
-            }
-
-            if (blocks.isEmpty()) {
+            if (blocks == null || blocks.isEmpty()) {
                 return null;
             }
 

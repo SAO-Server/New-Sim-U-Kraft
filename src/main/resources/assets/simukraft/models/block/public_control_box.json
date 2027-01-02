@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/cube",
+  "textures": {
+    "particle": "simukraft:block/public_control_box",
+    "north": "simukraft:block/public_control_box",
+    "south": "simukraft:block/public_control_box",
+    "east": "simukraft:block/public_control_box_side",
+    "west": "simukraft:block/public_control_box_side",
+    "up": "simukraft:block/public_control_box_top",
+    "down": "simukraft:block/control_box_bottom"
+  }
+}

@@ -29,7 +29,8 @@ public class LogisticsServerBlock extends Block {
         super(BlockBehaviour.Properties.of()
                 .mapColor(Objects.requireNonNull(MapColor.COLOR_BLUE))
                 .strength(1.0F)
-                .sound(Objects.requireNonNull(SoundType.METAL)));
+                .sound(Objects.requireNonNull(SoundType.METAL))
+                .noOcclusion());
     }
 
     @Override
